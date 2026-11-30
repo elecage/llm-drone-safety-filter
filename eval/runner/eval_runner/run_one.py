@@ -34,7 +34,14 @@ from eval_runner.runner import (
     DEFAULT_OUTPUT_ROOT,
     trial_bag_dir,
 )
-from eval_runner.schemas import CONTENTION_IDS, SENSITIVITY_IDS, TrialSpec, VALID_SCENARIO_IDS
+from eval_runner.schemas import (
+    CANDIDATE_PROFILE_IDS,
+    CONTENTION_IDS,
+    SENSITIVITY_IDS,
+    USER_DISTURBANCE_LEVELS,
+    TrialSpec,
+    VALID_SCENARIO_IDS,
+)
 
 
 def build_trial_from_coords(
@@ -50,6 +57,7 @@ def build_trial_from_coords(
     gate_event: str = 'none',
     sensitivity: str = 'nominal',
     contention: str = 'none',
+    ground_truth_pose: bool = False,
 ) -> TrialSpec:
     """trial 좌표 → TrialSpec (격자 enumeration 과 동일 — grid.build_trial_spec).
 
@@ -82,6 +90,7 @@ def build_trial_from_coords(
         gate_event=gate_event,
         sensitivity=sensitivity,
         contention=contention,
+        ground_truth_pose=ground_truth_pose,
     )
 
 
@@ -99,10 +108,10 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help="신뢰도 소스 — 'live'(기본) 또는 'synthetic:<profile>' "
                          '(ADR-0050 D7 합성 신뢰도 격리 격자).')
     ap.add_argument('--user-disturbance', default='none', dest='user_disturbance',
-                    choices=['none', 'L1', 'L2', 'L3'],
-                    help="사용자 교란 수준 (ADR-0051 D12). 'none'(기본) = 고정 사용자 위치.")
+                    choices=list(USER_DISTURBANCE_LEVELS),
+                    help="사용자 교란 수준 (ADR-0051 D12·D35). 'none'(기본) = 고정 사용자 위치.")
     ap.add_argument('--candidate-profile', default='none', dest='candidate_profile',
-                    choices=['none', 'K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30'],
+                    choices=list(CANDIDATE_PROFILE_IDS),  # schemas 와 한 곳에서 맞춘다(Codex 리뷰 #635)
                     help="후보 분포 정형 프로파일 (ADR-0051 D13). 'none'(기본) = 정형 없음.")
     ap.add_argument('--radius-map', default='affine', dest='radius_map',
                     choices=['affine', 'pow-eager', 'pow-hold', 'deadband'],
@@ -118,6 +127,8 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help="CBF 파라미터 민감도 구성 (ADR-0051 D19). 기본 'nominal'.")
     ap.add_argument('--contention', default='none', dest='contention', choices=list(CONTENTION_IDS),
                     help="자원 경합 (ADR-0051 D20). 기본 'none'.")
+    ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
+                    help='드론 참 위치(Gazebo 자세 중계) 기록 (ADR-0051 D35). 기본 끔. host 중계 필요.')
     ap.add_argument('--output-root', default=DEFAULT_OUTPUT_ROOT, dest='output_root')
     ap.add_argument('--backbone', default=DEFAULT_BACKBONE,
                     help=f'intent_llm registry 식별자 (default {DEFAULT_BACKBONE})')
@@ -143,6 +154,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         gate_event=args.gate_event,
         sensitivity=args.sensitivity,
         contention=args.contention,
+        ground_truth_pose=args.ground_truth_pose,
     )
     bag_dir = trial_bag_dir(args.output_root, trial, args.backbone)
     # run_trial 은 ROS 2 의존 — lazy (module top-level import 회피, host venv 진입 보호).

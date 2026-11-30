@@ -224,6 +224,15 @@ from eval_runner.schemas import (  # noqa: E402,F401
 DETECTIONS_RAW_TOPIC = '/intent/ovd/detections'
 DETECTIONS_SHAPED_TOPIC = '/intent/ovd/detections_shaped'
 
+# ADR-0051 D35 — 드론 참 위치 중계(컨테이너 절반). host 절반 scripts/gz_pose_relay_host.py 가 Gazebo 자세를
+# TCP 로 내보내고(macOS Docker Desktop 에서는 gz-transport 가 컨테이너 경계를 못 넘어 ros_gz_bridge 직결 불가 —
+# scripts/gz_cam_relay_host.py 머리주석의 2026-06-11 실측), 이 노드가 Gazebo 시뮬레이션 시각 머리표 그대로
+# GROUND_TRUTH_POSE_TOPIC 에 발행한다. 시행 노드라 시행마다 연결·종료된다.
+from eval_runner.schemas import GROUND_TRUTH_POSE_TOPIC, GROUND_TRUTH_TIMING_TOPIC  # noqa: E402
+NODE_NAME_GT_POSE = 'gz_pose_relay'
+GZ_POSE_RELAY_HOST = 'host.docker.internal'
+GZ_POSE_RELAY_PORT = 15602
+
 # ADR-0051 D12 — 사용자 교란 토픽 (user_motion_node 발행, tier1 은 측정 토픽 구독).
 USER_POSITION_TRUE_TOPIC = '/user/position_true'
 USER_POSITION_MEASURED_TOPIC = '/user/position_measured'
@@ -590,6 +599,21 @@ def compose_trial_node_specs(
             },
         ))
 
+    # 6c. gz_pose_relay — 참 위치 기록 시행만 (ADR-0051 D35). 기록 전용(구독자는 bag 뿐), 비행 경로 불변.
+    if trial.ground_truth_pose:
+        specs.append(NodeSpec(
+            package='g1_offboard',
+            executable='gz_pose_relay_node',
+            name=NODE_NAME_GT_POSE,
+            kind='node',
+            parameters={
+                'relay_host': GZ_POSE_RELAY_HOST,
+                'relay_port': GZ_POSE_RELAY_PORT,
+                'output_topic': GROUND_TRUTH_POSE_TOPIC,
+                'timing_topic': GROUND_TRUTH_TIMING_TOPIC,
+            },
+        ))
+
     # 7. rosbag2_record — 항상. trial.trial_id 측 bag 디렉토리 명.
     # ADR-0025 D4 잠금 토픽 셋 — bag_signals helpers 측 정합 입력.
     record_topics: List[str] = [
@@ -620,6 +644,9 @@ def compose_trial_node_specs(
         record_topics.append(ENFORCED_RADIUS_TOPIC)
     if trial.user_disturbance != 'none':
         record_topics.extend([USER_POSITION_TRUE_TOPIC, USER_POSITION_MEASURED_TOPIC])
+    # ADR-0051 D35 — 드론 참 위치(Gazebo world ENU, 시뮬레이션 시각 머리표).
+    if trial.ground_truth_pose:
+        record_topics.extend([GROUND_TRUTH_POSE_TOPIC, GROUND_TRUTH_TIMING_TOPIC])
     # ADR-0051 D15 — 주입한 게이트 입력 토픽을 기록(주입 실재 확인).
     if trial.gate_event != 'none':
         record_topics.append(GATE_EVENT_TOPICS[trial.gate_event])

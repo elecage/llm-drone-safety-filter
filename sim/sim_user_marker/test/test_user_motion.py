@@ -13,8 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sim_user_marker.user_motion import (  # noqa: E402
     MOTION_DURATION_S,
+    LEVEL_NOISE_HALF_WIDTH_M,
+    LEVEL_SPEED_MPS,
     NOISE_HALF_WIDTH_M,
     horizontal_direction,
+    level_noise_half_width,
     level_speed,
     measured_position,
     should_start,
@@ -70,3 +73,35 @@ def test_noise_bounded_and_reproducible():
         assert max(abs(m[k] - P0[k]) for k in range(3)) <= NOISE_HALF_WIDTH_M
         assert math.dist(m, P0) <= NOISE_HALF_WIDTH_M * math.sqrt(3) + 1e-12  # epsilon (B3)
         assert m == measured_position(P0, r2)
+
+
+def test_approach_levels_speed_and_zero_noise():
+    # ADR-0051 D35 — 따름정리 조건 안 시험: 접근만, 측정 잡음 없음.
+    assert level_speed('A05') == 0.05
+    assert level_speed('A10') == 0.10
+    assert level_noise_half_width('A05') == 0.0
+    assert level_noise_half_width('A10') == 0.0
+    for lv in ('L1', 'L2', 'L3'):  # 기존 수준은 그대로 ±0.03 m
+        assert level_noise_half_width(lv) == NOISE_HALF_WIDTH_M
+    assert set(LEVEL_NOISE_HALF_WIDTH_M) == set(LEVEL_SPEED_MPS)
+    with pytest.raises(ValueError):
+        level_noise_half_width('A20')
+
+
+def test_zero_noise_measured_equals_true_and_no_rng_use():
+    rng = random.Random(3)
+    state = rng.getstate()
+    for _ in range(100):
+        assert measured_position(P0, rng, level_noise_half_width('A05')) == P0
+    assert rng.getstate() == state  # 잡음 없음 = 난수 미사용
+
+
+def test_approach_speed_bound_respected():
+    d = horizontal_direction(P0, (1.0, 0.5, 1.6))
+    for lv in ('A05', 'A10'):
+        v = level_speed(lv)
+        a = true_position(P0, d, v, 0.0, 1.0)
+        b = true_position(P0, d, v, 0.0, 1.02)
+        assert math.dist(a, b) / 0.02 == pytest.approx(v)
+        end = true_position(P0, d, v, 0.0, MOTION_DURATION_S + 10.0)
+        assert math.dist(end, P0) == pytest.approx(v * MOTION_DURATION_S)

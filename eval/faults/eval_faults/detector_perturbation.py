@@ -23,6 +23,10 @@ from eval_faults.schemas import Detection
 PERTURBATION_PROFILES: Dict[str, Tuple[str, float]] = {
     'miss-p30': ('miss', 0.3),
     'false-q30': ('false', 0.3),
+    # ADR-0051 D35 — 낮은 확률 허위 후보(확률-반응, 심사자 R2-16). 0.3 은 자연 중복 검출(약 0.75 %)보다 훨씬 높은
+    # 압박 수준이라 결과가 양자택일이었다. 0.05 · 0.1 로 촉발 비율이 확률에 따라 어떻게 바뀌는지 본다.
+    'false-q05': ('false', 0.05),
+    'false-q10': ('false', 0.10),
 }
 FALSE_SCORE_RANGE: Tuple[float, float] = (0.3, 0.9)
 FALSE_BOX_SIZE_FRACTION: Tuple[float, float] = (0.08, 0.25)   # 화면 폭 대비 허위 상자 크기 범위

@@ -22,6 +22,8 @@ TARGETS = ['sofa', 'couch']
 def test_profiles():
     assert perturbation_of('miss-p30') == ('miss', 0.3)
     assert perturbation_of('false-q30') == ('false', 0.3)
+    assert perturbation_of('false-q05') == ('false', 0.05)
+    assert perturbation_of('false-q10') == ('false', 0.10)
     with pytest.raises(ValueError):
         perturbation_of('K2-s30')
 
@@ -69,4 +71,4 @@ def test_invalid():
         perturb_detections([SOFA], TARGETS, 'blur', 0.3, random.Random(0))
     with pytest.raises(ValueError):
         perturb_detections([SOFA], TARGETS, 'miss', 1.5, random.Random(0))
-    assert set(PERTURBATION_PROFILES) == {'miss-p30', 'false-q30'}
+    assert set(PERTURBATION_PROFILES) == {'miss-p30', 'false-q30', 'false-q05', 'false-q10'}

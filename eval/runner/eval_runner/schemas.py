@@ -48,15 +48,25 @@ VALID_SCENARIO_IDS: Tuple[str, ...] = ('S5', 'S6', 'S7')
 # S5/S6 의 전체 격자와 달라 명시 지정(--scenarios S7)으로만 실행한다.
 DEFAULT_GRID_SCENARIO_IDS: Tuple[str, ...] = ('S5', 'S6')
 
-# ADR-0051 D12 — 사용자 교란 수준 ('none' = 교란 없음, 기존 격자).
-USER_DISTURBANCE_LEVELS: Tuple[str, ...] = ('none', 'L1', 'L2', 'L3')
+# ADR-0051 D12 — 사용자 교란 수준 ('none' = 교란 없음, 기존 격자). D35 — 'A05'·'A10' = 접근 0.05·0.10 m/s,
+# 측정 잡음 없음(따름정리 조건 안 시험). sim_user_marker.user_motion.LEVEL_SPEED_MPS 키와 일치(시험이 검증).
+USER_DISTURBANCE_LEVELS: Tuple[str, ...] = ('none', 'L1', 'L2', 'L3', 'A05', 'A10')
+
+# ADR-0051 D35 — 드론 참 위치 기록(선택, 기본 끔). host gz 자세 중계(scripts/gz_pose_relay_host.py) →
+# 컨테이너 g1_offboard.gz_pose_relay_node 가 발행하는 토픽(Gazebo world ENU, 기체 모델 원점). 켜면 bag 에 기록하고
+# 표본이 GROUND_TRUTH_POSE_MIN_COUNT 미만이면 시행을 미완료로 둔다(재실행).
+GROUND_TRUTH_POSE_TOPIC = '/eval/ground_truth/drone_pose'
+# 같은 표본의 중계 시각(머리표 = Gazebo 시각, point.x = host 수신 벽시계, point.y = 컨테이너 발행 벽시계) —
+# 참값 경로 자체의 지연을 구간별로 보기 위한 기록.
+GROUND_TRUTH_TIMING_TOPIC = '/eval/ground_truth/relay_timing'
+GROUND_TRUTH_POSE_MIN_COUNT = 10
 
 # ADR-0051 D13 — 후보 분포 정형 프로파일 ('none' = 정형 없음, 기존 격자).
 # eval_faults.candidate_shaper.CANDIDATE_PROFILES 키와 일치(test_candidate_profile_axis 가 검증).
 # 정형·섭동 노드가 실제로 바꾼 프레임 수(누적 Int32) — bag 무결성 검사가 ≥ 1 을 요구(Codex 리뷰 #541).
 CANDIDATE_APPLIED_TOPIC = '/eval/candidate_shaper/applied'
 # ADR-0051 D21 — 같은 축에 검출기 섭동 프로파일(eval_faults.detector_perturbation.PERTURBATION_PROFILES)도 둔다.
-CANDIDATE_PROFILE_IDS: Tuple[str, ...] = ('none', 'K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30')
+CANDIDATE_PROFILE_IDS: Tuple[str, ...] = ('none', 'K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30', 'false-q05', 'false-q10')
 
 # ADR-0051 D14 — r(c) 사상 (scenario_params.radius_maps.RADIUS_MAP_NAMES 와 일치, 시험이 검증)과
 # 사상 비교의 변화율 조건: 'shared' = 모든 사상이 시나리오 dot_c_max 공유(§미결 4 (가), 비-affine 은
@@ -120,7 +130,7 @@ class TrialSpec:
     episode_id: int
     seed: int
     confidence_source: str = 'live'
-    # ADR-0051 D12 — 사용자 교란 수준. 'none'(기본, 고정 사용자 위치) 또는 'L1'·'L2'·'L3'
+    # ADR-0051 D12 — 사용자 교란 수준. 'none'(기본, 고정 사용자 위치) 또는 'L1'·'L2'·'L3'·'A05'·'A10'(D35)
     # (user_motion_node 가 참·측정 위치 발행, tier1 은 측정 토픽 구독).
     user_disturbance: str = 'none'
     # ADR-0051 D13 — 후보 분포 정형 프로파일. 'none'(기본) 또는 CANDIDATE_PROFILE_IDS.
@@ -134,8 +144,13 @@ class TrialSpec:
     sensitivity: str = 'nominal'
     # ADR-0051 D20 — 자원 경합. 'none'(기본) = 기존 격자.
     contention: str = 'none'
+    # ADR-0051 D35 — 드론 참 위치(Gazebo 자세) 기록. 기록만 더하고 비행 경로는 바꾸지 않으므로 trial_id 에
+    # 접미를 붙이지 않는다(같은 좌표의 기존 시행과 seed·trial_id 가 같다 — run 폴더로 구분).
+    ground_truth_pose: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.ground_truth_pose, bool):
+            raise TypeError(f'ground_truth_pose 는 bool 여야 함, got {type(self.ground_truth_pose).__name__}')
         if self.contention not in CONTENTION_IDS:
             raise ValueError(f'contention={self.contention!r} 무효 — {CONTENTION_IDS} (ADR-0051 D20)')
         if self.sensitivity not in SENSITIVITY_IDS:

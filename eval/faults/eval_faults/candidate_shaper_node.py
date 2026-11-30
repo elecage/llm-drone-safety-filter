@@ -7,7 +7,7 @@
 섭동 프로파일(ADR-0051 D21 — 누락·허위, detector_perturbation.py)도 같은 노드가 맡는다.
 
 파라미터:
-  - ``profile``: 정형 'K2-s10' | 'K2-s30' | 'K2-s60' | 'K3-s30', 또는 섭동 'miss-p30' | 'false-q30'.
+  - ``profile``: 정형 'K2-s10' | 'K2-s30' | 'K2-s60' | 'K3-s30', 또는 섭동 'miss-p30' | 'false-q30' | 'false-q05' | 'false-q10'.
   - ``seed``: 섭동 난수 seed(launch 구성이 trial seed 를 넘긴다 — 같은 trial = 같은 섭동 열).
 
 적용 증거: 실제로 바꾼 프레임 수를 ``/eval/candidate_shaper/applied``(Int32, 누적)로 1 Hz·변경 시 발행한다.

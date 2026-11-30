@@ -21,7 +21,6 @@ from eval_runner.run_one import build_trial_from_coords
 from eval_runner.runner import RunConfig, plan_run, plan_to_json_obj, select_trials
 from eval_runner.schemas import CANDIDATE_PROFILE_IDS
 
-del sys
 
 
 def _fault(name_part: str) -> str:
@@ -68,7 +67,7 @@ def test_launch_wires_shaper_to_estimator():
     assert DETECTIONS_SHAPED_TOPIC in rec
 
 
-@pytest.mark.parametrize('profile', ['miss-p30', 'false-q30'])
+@pytest.mark.parametrize('profile', ['miss-p30', 'false-q30', 'false-q05', 'false-q10'])
 def test_launch_wires_perturbation_with_trial_seed(profile):
     """검출기 섭동(D21)은 같은 정형 노드로 돌고, 섭동 난수 seed = trial seed(재현)."""
     t = _trial(profile)
@@ -90,3 +89,20 @@ def test_incompatible_combinations_rejected():
         compose_trial_node_specs(_trial('K2-s30', fault='attribute_mismatch'))
     with pytest.raises(ValueError):
         compose_trial_node_specs(replace(_trial('K2-s30'), confidence_source='synthetic:c_constant_1'))
+
+
+@pytest.mark.parametrize('profile', [x for x in CANDIDATE_PROFILE_IDS if x != 'none'])
+def test_every_entry_point_accepts_every_profile(profile):
+    """격자 · runner · 단일 시행 CLI 가 같은 프로파일을 받는다(run_grid 가 run_one 으로 넘김, Codex 리뷰 #635)."""
+    import importlib
+    from eval_runner import run_one as one_mod
+    from eval_runner import runner as runner_mod
+    scripts = Path(__file__).resolve().parents[3] / 'scripts'
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    run_grid = importlib.import_module('run_grid')
+    a = one_mod._parse_args(['--scenario', 'S6', '--baseline', 'b2', '--fault', 'none_baseline',
+                             '--episode', '0', '--candidate-profile', profile])
+    assert a.candidate_profile == profile
+    assert runner_mod._parse_args(['--candidate-profile', profile]).candidate_profiles == [profile]
+    assert run_grid._parse_args(['--candidate-profile', profile]).candidate_profiles == [profile]

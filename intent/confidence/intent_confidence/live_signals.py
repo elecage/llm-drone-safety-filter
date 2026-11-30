@@ -407,6 +407,10 @@ def resolve_grounded_s1(
     프레임 유지)만 반영하고 *단일 프레임 아티팩트* 는 기각한다. 더 높은 'ok' 관측이 오면
     low streak 리셋(아티팩트 종료), 부재(no_det/no_match/stale)는 중립(streak 보존).
     ``min_persist_frames<=1`` 이면 종전대로 첫 낮은 프레임 즉시 반영(back-compat).
+    **연속 단위 주의 (2026-11-29 실측, ADR-0040 D8 Amendment)**: 이 함수는 호출마다 연속 횟수를 올린다.
+    호출자(estimator_node ``_on_timer_live``)는 10 Hz 틱마다 캐시된 최신 검출로 부르므로 단위는 OVD
+    프레임이 아니라 *틱* 이다. 검출이 약 3.5 Hz 면 프레임 하나가 보통 3 틱을 덮어 threshold 3 은 단일
+    프레임 아티팩트를 거르지 못한다(자연 중복은 D7 dedup 이 걸렀다). 동작은 태그 16 정본 그대로 둔다.
     (D7 dedup 이 알려진 2박스 아티팩트는 원천 제거 → D8 은 임의 transient 방어심층.)
 
     Args:

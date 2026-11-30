@@ -20,7 +20,7 @@ record 6 토픽을 rosbag2_py 로 읽어 `bag_pipeline.BagInputs` 로 변환한�
 | 토픽 | 타입 | 추출 | BagInputs 필드 |
 |---|---|---|---|
 | `/fmu/out/vehicle_local_position_v1` | px4_msgs/VehicleLocalPosition (NED) | (x,y,z) → **ENU 변환** | drone_position_msgs |
-| `/cmd/trajectory_setpoint_safe` | geometry_msgs/TwistStamped | **header.stamp** (sim time) | setpoint_timestamps_s |
+| `/cmd/trajectory_setpoint_safe` | geometry_msgs/TwistStamped | **header.stamp** (공칭 입력 발행 시각, 벽시계) | setpoint_timestamps_s |
 | `/intent/estimator/report` | std_msgs/String (JSON) | msg.data | estimator_report_json_strs |
 | `/tier2/decision` | std_msgs/String (JSON) | msg.data | tier2_decision_json_strs |
 | `/clock` | rosgraph_msgs/Clock | episode 길이 산출 | (episode_duration_s) |
@@ -30,11 +30,12 @@ record 6 토픽을 rosbag2_py 로 읽어 `bag_pipeline.BagInputs` 로 변환한�
 drone/report/clock 시계열은 *bag 기록 시각*(rosbag2 message timestamp)을 쓴다 — 서로 같은
 기준이라 $h(x(t))$·$r(t)$ 동기(nearest-neighbor)에 정합.
 
-> **setpoint τ_loop 는 header.stamp(sim time)로 측정 (세션 50 진단)**: rosbag2 message
+> **setpoint τ_loop 는 header.stamp 로 측정 (세션 50 진단)** — 2026-11-29 정정: 이 머리표는 sim time 이
+> 아니라 공칭 입력 노드(`waypoint_follower`, `use_sim_time` 없음)의 벽시계 발행 시각이고 필터가 그대로 복사한다: rosbag2 message
 > timestamp 는 *기록 시각*(wall-clock ROS_TIME)이라 recorder 워밍업·전송 jitter 가 섞인다
 > (정상 trial 의 시작부에서 0.29 s spike 관측 — 같은 순간 header gap 은 0.050 s 정상,
 > `/clock` 도 끊김). τ_loop 는 결정론 루프 *주기*(RQ3, $\\leq 50$ ms)를 재는 metric 이므로
-> setpoint 가 실제 발행된 sim-time(`header.stamp`, filter_node 가 nominal header 를 그대로
+> setpoint 가 실제 발행된 시각(`header.stamp` — 공칭 입력 노드의 벽시계, filter_node 가 nominal header 를 그대로
 > 복사 → nominal source 의 발행 cadence)으로 inter-message dt 를 잡는다. drone/report/clock
 > 은 종전대로 bag 기록 시각(서로 동일 기준이라 동기 정합).
 

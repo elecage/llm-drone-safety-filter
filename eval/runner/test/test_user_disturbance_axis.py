@@ -89,3 +89,20 @@ def test_launch_with_disturbance():
 
 def test_b0_does_not_record_enforced_radius():
     assert ENFORCED_RADIUS_TOPIC not in _record_topics(_trial(baseline='b0'))
+
+
+def test_approach_levels_zero_noise_axis():
+    # ADR-0051 D35 — A05·A10 은 schemas·발생기 속도 표가 같은 수준 집합을 쓴다.
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'sim' / 'sim_user_marker'))
+    from sim_user_marker.user_motion import LEVEL_NOISE_HALF_WIDTH_M, LEVEL_SPEED_MPS
+    from eval_runner.schemas import USER_DISTURBANCE_LEVELS
+    assert set(USER_DISTURBANCE_LEVELS) - {'none'} == set(LEVEL_SPEED_MPS) == set(LEVEL_NOISE_HALF_WIDTH_M)
+    t = _trial(baseline='b2', level='A10')
+    assert t.trial_id == _trial(baseline='b2').trial_id + '__u-A10'
+    um = _specs_by_name(t)[NODE_NAME_USER_MOTION].parameters
+    assert um['level'] == 'A10'
+    assert 'noise_half_width_m' not in um  # 노드가 수준별 기본값(0)을 쓴다
+    cfg = RunConfig(scenarios=['S5', 'S6'], baselines=['b1a'], faults=[_fault_name()],
+                    n_episodes=10, output_root=Path('results/trials'), user_disturbances=('A05', 'A10'))
+    assert len(select_trials(cfg)) == 2 * 1 * 10 * 2

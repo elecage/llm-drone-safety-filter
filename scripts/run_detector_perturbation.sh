@@ -28,6 +28,7 @@ export OLLAMA_BASE_URL="${OLLAMA_BASE_URL:-http://host.docker.internal:11435}"
 BACKBONE="${BACKBONE:-gemma-4-e4b}"
 EPISODES="${EPISODES:-30}"
 PROFILES="${PROFILES:-miss-p30 false-q30}"
+BASELINES="${BASELINES:-b2 b4}"   # D35 낮은 확률 셀은 BASELINES=b2
 BUILD="${BUILD:---build}"
 
 [ -x .venv/bin/python3 ] || { echo "ERROR: .venv/bin/python3 없음"; exit 1; }
@@ -45,12 +46,12 @@ mkdir -p "$RUN_DIR"
   echo "git_sha: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
   echo "git_branch: $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
   echo "git_dirty: $([ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] && echo true || echo false)"
-  echo "brake_buffer_ratio: $BRAKE_BUFFER_RATIO   backbone: $BACKBONE   episodes: $EPISODES   profiles: $PROFILES"
+  echo "brake_buffer_ratio: $BRAKE_BUFFER_RATIO   backbone: $BACKBONE   episodes: $EPISODES   profiles: $PROFILES   baselines: $BASELINES"
   echo "---"
 } >> "$RUN_DIR/manifest_detector_perturbation.txt"
 
 # shellcheck disable=SC2086
-.venv/bin/python3 scripts/run_grid.py --scenarios S6 --baselines b2 b4 --faults none_baseline \
+.venv/bin/python3 scripts/run_grid.py --scenarios S6 --baselines $BASELINES --faults none_baseline \
   --candidate-profile $PROFILES --backbone "$BACKBONE" --n-episodes "$EPISODES" \
   --output-root "$RUN_DIR" $BUILD "$@"
 rc=$?

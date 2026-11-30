@@ -27,6 +27,7 @@ setup(
         'console_scripts': [
             'offboard_control_node = g1_offboard.offboard_control_node:main',
             'px4_clock_bridge_node = g1_offboard.px4_clock_bridge_node:main',
+            'gz_pose_relay_node = g1_offboard.gz_pose_relay_node:main',
         ],
     },
 )

@@ -528,6 +528,8 @@ def _demote_to_timing_anomaly(scan: BagStatusScan, trial_id: str, reason: str) -
 INCOMPLETE_REASON_TIMING = 'timing_anomaly'
 # 시각 판정 자체가 실패(bag 역직렬화 오류 등) — 판정 못 한 시행도 재실행 대상(Codex 리뷰 #548).
 INCOMPLETE_REASON_TIMING_UNJUDGED = 'timing_unjudged'
+# 참 위치 기록을 요청했는데 표본이 모자람(host 자세 중계 끊김, ADR-0051 D35) — 재실행 대상.
+INCOMPLETE_REASON_GROUND_TRUTH = 'ground_truth_missing'
 
 
 def mark_incomplete(trial_dir: Union[str, Path], reason: str, details: Sequence[str] = ()) -> None:

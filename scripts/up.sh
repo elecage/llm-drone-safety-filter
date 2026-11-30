@@ -64,6 +64,10 @@
 #                컨테이너 측 gz_cam_relay_node.py (TCP 수신 → /camera/image_raw).
 #                macOS Docker Desktop 의 gz-transport 경계 차단 우회 —
 #                배경은 scripts/gz_cam_relay_host.py 머리주석. 기본 0 (미가동).
+#   GT_POSE=1    드론 참 위치 중계 host 절반 가동 (ADR-0051 D35, R2-1): gz_pose_relay_host.py
+#                (gz /world/livingroom_base/pose/info → 기체 모델 자세 → TCP 15602). 컨테이너 절반
+#                (g1_offboard gz_pose_relay_node)은 시행 노드라 --ground-truth-pose 시행만 띄운다.
+#                기록만 더하고 비행 경로는 바꾸지 않는다. 기본 0 (미가동).
 #
 # 종료: ./scripts/down.sh
 
@@ -380,6 +384,17 @@ if [ "${DRONE_CAMERA:-0}" = "1" ]; then
   docker exec -d "$CONTAINER" /usr/local/bin/entrypoint.sh bash -c \
     "cd /workspace && source install/setup.bash && \
      python3 /workspace/scripts/gz_cam_relay_node.py > /tmp/gz_cam_relay_node.log 2>&1"
+fi
+
+# 드론 참 위치 중계 host 절반 (opt-in, ADR-0051 D35) — 카메라 중계와 같은 gz Python 바인딩 python.
+if [ "${GT_POSE:-0}" = "1" ]; then
+  log "    GT_POSE=1 — 드론 참 위치 중계(host) 시작 (TCP 15602) ..."
+  GZ_RELAY_PY="${GZ_RELAY_PY:-$HOME/.venvs/llmdrone-gz/bin/python3}"
+  if [ ! -x "$GZ_RELAY_PY" ]; then GZ_RELAY_PY="python3"; fi
+  pkill -f gz_pose_relay_host.py 2>/dev/null || true
+  GZ_IP=127.0.0.1 nohup "$GZ_RELAY_PY" -u "$REPO_ROOT/scripts/gz_pose_relay_host.py" \
+    --world "${GT_POSE_WORLD:-livingroom_base}" --model "${GT_POSE_MODEL:-px4vision_indoor_0}" --port 15602 \
+    > /tmp/gz_pose_relay_host.log 2>&1 &
 fi
 
 # OVD detector (opt-in) — 본실험 영속 셸. 카메라 영상(/camera/image_raw) → 객체

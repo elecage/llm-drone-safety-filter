@@ -141,6 +141,13 @@ def container_build(container: str) -> int:
     ).returncode
 
 
+def gt_pose_relay_running() -> bool:
+    """host 자세 중계(scripts/gz_pose_relay_host.py, ADR-0051 D35)가 떠 있는가 — pgrep 기준."""
+    proc = subprocess.run(['pgrep', '-f', 'gz_pose_relay_host.py'], check=False,
+                          capture_output=True, text=True)
+    return proc.returncode == 0 and bool(proc.stdout.strip())
+
+
 def fetch_plan(container: str, grid_args: Sequence[str]) -> dict:
     """컨테이너 eval-runner --plan-json → plan dict (resume 반영)."""
     cmd = _sourced(f'{_RUN_PLAN} --plan-json --resume ' + ' '.join(grid_args))
@@ -223,6 +230,9 @@ def run_one(container: str, item: dict, output_root: str, backbone: str,
     cont = item.get('contention', 'none')
     if cont != 'none':
         one += f" --contention {cont}"
+    # ADR-0051 D35 — 드론 참 위치 기록. 끔(기본)이면 부착하지 않는다(명령줄 불변).
+    if item.get('ground_truth_pose', False):
+        one += " --ground-truth-pose"
     # ADR-0039 D3-②: per-trial wrapper(edge_llm/cloud_llm)의 LLM inference latency
     # JSONL 을 bag 과 같은 trial 출력 디렉터리에 남기도록 TRIAL_LOG_DIR 전파. 컨테이너
     # cwd=/workspace(repo 마운트)라 /workspace 하위 경로면 호스트에 그대로 남음.
@@ -496,6 +506,8 @@ def _build_grid_args(args: argparse.Namespace) -> List[str]:
         parts.append('--sensitivity ' + ' '.join(args.sensitivities))
     if args.contentions:
         parts.append('--contention ' + ' '.join(args.contentions))
+    if args.ground_truth_pose:
+        parts.append('--ground-truth-pose')
     parts.append(f'--n-episodes {args.n_episodes}')
     parts.append(f'--output-root {args.output_root}')
     parts.append(f'--backbone {args.backbone}')
@@ -519,12 +531,17 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                          '하한 검증 격자를 c≈1·중간·시변/정지로 격리 시험. '
                          '예: c_constant_1 c_constant_mid c_stall.')
     ap.add_argument('--user-disturbance', nargs='+', default=None,
-                    dest='user_disturbances', choices=['L1', 'L2', 'L3'],
-                    help='사용자 교란 수준 축 (ADR-0051 D12, R2-15) — 격자를 수준별로 확장. '
-                         '미지정=교란 없음. 예: --track-b --user-disturbance L1 L2 L3.')
+                    dest='user_disturbances', choices=['L1', 'L2', 'L3', 'A05', 'A10'],
+                    help='사용자 교란 수준 축 (ADR-0051 D12 · D35, R2-15) — 격자를 수준별로 확장. '
+                         '미지정=교란 없음. 예: --track-b --user-disturbance L1 L2 L3. '
+                         'A05·A10 = 접근 0.05·0.10 m/s, 측정 잡음 없음(D35).')
+    ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
+                    help='드론 참 위치(Gazebo 자세) 기록 (ADR-0051 D35) — host 에서 '
+                         'scripts/gz_pose_relay_host.py 가 돌고 있어야 한다(영속 셸 GT_POSE=1). '
+                         'trial_id 불변, 비행 경로 불변. 기본 끔.')
     ap.add_argument('--candidate-profile', nargs='+', default=None,
                     dest='candidate_profiles',
-                    choices=['K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30'],
+                    choices=['K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30', 'false-q05', 'false-q10'],
                     help='후보 분포 정형 프로파일 축 (ADR-0051 D13, R2-4) — 격자를 프로파일별로 '
                          '확장. 예: --scenarios S6 --baselines b2 --faults none_baseline '
                          '--candidate-profile K2-s10 K2-s30 K2-s60 K3-s30.')
@@ -637,6 +654,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not SIM_RESET.is_file():
         sys.stderr.write(f'ERROR: sim_reset.sh 미발견 — {SIM_RESET}\n')
         return 1
+    if args.ground_truth_pose and not args.dry_run and not gt_pose_relay_running():
+        sys.stderr.write('ERROR: --ground-truth-pose 인데 host 자세 중계(scripts/gz_pose_relay_host.py)가 없다 — '
+                         '영속 셸을 GT_POSE=1 로 띄울 것 (ADR-0051 D35).\n')
+        return 2
 
     if args.build:
         # --dry-run 과 병행 가능 — 빌드(idempotent) + 계획 미리보기로 trial 실행

@@ -80,6 +80,7 @@ fi
 # ------------------------------------------------------------------
 log "4/6 호스트 PX4 SITL 종료 ..."
 pkill -TERM -f "gz_cam_relay_host.py" 2>/dev/null || true
+pkill -TERM -f "gz_pose_relay_host.py" 2>/dev/null || true
 # PX4 SITL binary 경로 — build/px4_sitl_default/bin/px4 (실측 2026-05-24).
 pkill -TERM -f "px4_sitl_default/bin/px4" 2>/dev/null || true
 pkill -TERM -f "PX4_SIM_MODEL" 2>/dev/null || true

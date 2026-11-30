@@ -590,6 +590,22 @@ def _synthetic_c_reasons(bag_dir, meta_path: Path, topic_counts: Dict[str, int])
     return [f'{r} (프로파일 "{profile}", ADR-0051 합성 신뢰도 재생 결함)' for r in reasons]
 
 
+def bag_topic_counts(bag_dir: Union[str, Path]) -> Dict[str, int]:
+    """bag 의 토픽별 message 수 (rosbag2 metadata.yaml). 메타가 없거나 읽을 수 없으면 빈 dict.
+
+    ADR-0051 D35 참 위치 기록 확인 등 *요청한 측정 토픽* 의 표본 수를 볼 때 쓴다."""
+    meta_path = find_rosbag_metadata(bag_dir)
+    if meta_path is None:
+        return {}
+    try:
+        with open(meta_path, 'r', encoding='utf-8') as f:
+            info = yaml.safe_load(f)['rosbag2_bagfile_information']
+        return {e['topic_metadata']['name']: int(e['message_count'])
+                for e in info['topics_with_message_count']}
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError):
+        return {}
+
+
 def check_bag_integrity(
     bag_dir: Union[str, Path],
     baseline_mode: BaselineMode,

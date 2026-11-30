@@ -2,7 +2,8 @@
 
 발행 (local ENU, ``geometry_msgs/PointStamped``, ``publish_rate_hz``):
   - ``/user/position_true``: 지표 계산용 참 위치 (bag 기록).
-  - ``/user/position_measured``: tier1 입력(``user_position_topic``). 참 위치 + 균일 잡음.
+  - ``/user/position_measured``: tier1 입력(``user_position_topic``). 참 위치 + 균일 잡음
+    (잡음 반폭은 수준별 — L 계열 ±0.03 m, A 계열 0, ``user_motion.level_noise_half_width``).
 
 구독:
   - ``/fmu/out/vehicle_local_position_v1`` (NED → ENU): 이동 시작 판정용 드론 위치.
@@ -27,9 +28,9 @@ from std_msgs.msg import Float32
 
 from sim_user_marker.user_motion import (
     MOTION_DURATION_S,
-    NOISE_HALF_WIDTH_M,
     Vec3,
     horizontal_direction,
+    level_noise_half_width,
     level_speed,
     measured_position,
     should_start,
@@ -55,7 +56,8 @@ class UserMotionNode(Node):
         self.declare_parameter('user_local_y', 2.0)
         self.declare_parameter('user_local_z', 0.95)
         self.declare_parameter('publish_rate_hz', 50.0)
-        self.declare_parameter('noise_half_width_m', NOISE_HALF_WIDTH_M)
+        # 음수(기본) = 수준별 기본 반폭(level_noise_half_width). 0 이상이면 그 값으로 덮어쓴다.
+        self.declare_parameter('noise_half_width_m', -1.0)
         self.declare_parameter('motion_duration_s', MOTION_DURATION_S)
         self.declare_parameter('true_topic', '/user/position_true')
         self.declare_parameter('measured_topic', '/user/position_measured')
@@ -72,7 +74,8 @@ class UserMotionNode(Node):
             float(self.get_parameter('user_local_y').value),
             float(self.get_parameter('user_local_z').value),
         )
-        self._half = float(self.get_parameter('noise_half_width_m').value)
+        _half = float(self.get_parameter('noise_half_width_m').value)
+        self._half = level_noise_half_width(self._level) if _half < 0.0 else _half
         self._duration = float(self.get_parameter('motion_duration_s').value)
         self._frame = str(self.get_parameter('frame_id').value)
 

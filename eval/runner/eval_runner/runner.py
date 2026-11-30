@@ -48,6 +48,7 @@ from eval_runner.bag_integrity import (
     BAG_STATUS_COMPLETE,
     BAG_STATUS_FAULT_NOT_APPLICABLE,
     BAG_STATUS_INCOMPLETE,
+    bag_topic_counts,
     check_bag_integrity,
     format_bag_status_scan,
     rejudge_trial_bag_statuses,
@@ -63,14 +64,19 @@ from eval_runner.launch_composition import DEFAULT_BACKBONE
 # 빠지면 계획 단계(--plan-json)에서 바로 실패하게 한다 — 시행 뒤 import 하면 trial_meta 가 complete 로 남은 채
 # 조용히 판정이 빠진다(Codex 리뷰 #548).
 from eval_runner.metrics_aggregator import (
+    INCOMPLETE_REASON_GROUND_TRUTH,
     INCOMPLETE_REASON_TIMING_UNJUDGED,
     mark_incomplete,
     persist_timing_verdict,
 )
 from eval_runner.schemas import (
+    CANDIDATE_PROFILE_IDS,
     CONTENTION_IDS,
     DEFAULT_GRID_SCENARIO_IDS,
+    GROUND_TRUTH_POSE_MIN_COUNT,
+    GROUND_TRUTH_POSE_TOPIC,
     SENSITIVITY_IDS,
+    USER_DISTURBANCE_LEVELS,
     TrialSpec,
     VALID_SCENARIO_IDS,
 )
@@ -145,6 +151,8 @@ class RunConfig:
     gate_events: Sequence[str] = ()
     sensitivities: Sequence[str] = ()
     contentions: Sequence[str] = ()
+    # ADR-0051 D35 — 드론 참 위치 기록(축 아님, 모든 cell 에 같은 값). 기본 끔 = 기존 격자.
+    ground_truth_pose: bool = False
 
 
 @dataclass(frozen=True)
@@ -229,6 +237,9 @@ def select_trials(config: RunConfig) -> List[TrialSpec]:
     if config.contentions:
         # ADR-0051 D20 — 각 cell 을 경합 수준별로 확장(seed 불변, 접미 __l-<level>, none 은 접미 없음).
         grid = [replace(trial, contention=c) for trial in grid for c in config.contentions]
+    if config.ground_truth_pose:
+        # ADR-0051 D35 — 기록만 더한다(seed·trial_id 불변).
+        grid = [replace(trial, ground_truth_pose=True) for trial in grid]
     if config.limit is not None:
         if config.limit < 0:
             raise ValueError(f'limit={config.limit} 무효 — 0 이상 필수')
@@ -390,6 +401,7 @@ def plan_to_json_obj(plan: Sequence[TrialPlanItem]) -> dict:
             'gate_event': trial.gate_event,
             'sensitivity': trial.sensitivity,
             'contention': trial.contention,
+            'ground_truth_pose': trial.ground_truth_pose,
             'bag_dir': str(it.bag_dir),
         })
     return {'trials': trials}
@@ -463,6 +475,16 @@ def run_trial(
         trial, wall_clock_s, trial_meta_yaml_path(bag_path),
         bag_status=integrity.status,
     )
+    if integrity.status == BAG_STATUS_COMPLETE and trial.ground_truth_pose:
+        # ADR-0051 D35 — 참 위치 기록을 요청한 시행은 그 표본이 있어야 측정 목적을 이룬다. 중계가 끊기면
+        # 미완료(사유 기록 — 재판정이 되돌리지 않음)로 두어 재개가 다시 실행한다.
+        n_gt = bag_topic_counts(bag_path).get(GROUND_TRUTH_POSE_TOPIC, 0)
+        if n_gt < GROUND_TRUTH_POSE_MIN_COUNT:
+            mark_incomplete(bag_path, INCOMPLETE_REASON_GROUND_TRUTH,
+                            [f'{GROUND_TRUTH_POSE_TOPIC} 표본 {n_gt} < {GROUND_TRUTH_POSE_MIN_COUNT}'])
+            print(f'[warn] {trial.trial_id} 참 위치 표본 {n_gt} — incomplete(재개 시 재실행). '
+                  'host gz_pose_relay_host.py 가동 확인')
+            return wall_clock_s
     if integrity.status == BAG_STATUS_COMPLETE:
         # 시각 무결성(VM 정지 시계 계단 등, ADR-0051 D9 T11)을 시행 직후 판정해 trial_meta 에 남긴다 —
         # 걸리면 incomplete 로 기록되어 재개가 다시 실행한다(Codex 리뷰 #548). 판정 자체가 실패해도(bag
@@ -544,6 +566,7 @@ def _build_config(args: argparse.Namespace) -> RunConfig:
         gate_events=tuple(args.gate_events or ()),
         sensitivities=tuple(args.sensitivities or ()),
         contentions=tuple(args.contentions or ()),
+        ground_truth_pose=bool(args.ground_truth_pose),
     )
 
 
@@ -577,12 +600,15 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                          '격자를 프로파일별로 확장(각 cell → synthetic:<profile>). '
                          "미지정=live(현행). 예: c_constant_1 c_constant_mid c_stall.")
     ap.add_argument('--user-disturbance', nargs='+', default=None,
-                    dest='user_disturbances', choices=['L1', 'L2', 'L3'],
-                    help='사용자 교란 수준 축 (ADR-0051 D12) — 지정 시 격자를 수준별로 확장 '
+                    dest='user_disturbances', choices=list(USER_DISTURBANCE_LEVELS[1:]),
+                    help='사용자 교란 수준 축 (ADR-0051 D12·D35) — 지정 시 격자를 수준별로 확장 '
                          '(각 cell → __u-<level>). 미지정=교란 없음(현행).')
+    ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
+                    help='드론 참 위치(Gazebo 자세 중계) 기록 (ADR-0051 D35) — 모든 cell 에 적용, '
+                         'trial_id 불변. 기본 끔.')
     ap.add_argument('--candidate-profile', nargs='+', default=None,
                     dest='candidate_profiles',
-                    choices=['K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30'],
+                    choices=[x for x in CANDIDATE_PROFILE_IDS if x != 'none'],
                     help='후보 분포 정형 프로파일 축 (ADR-0051 D13) — 지정 시 격자를 프로파일별로 '
                          '확장(각 cell → __k-<profile>). 미지정=정형 없음(현행).')
     ap.add_argument('--radius-map', nargs='+', default=None, dest='radius_maps',

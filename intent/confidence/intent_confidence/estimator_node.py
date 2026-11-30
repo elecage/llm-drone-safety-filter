@@ -372,7 +372,8 @@ class EstimatorNode(Node):
         # grounding s1 freeze 안정 윈도우 (ns). 0 이하 = 즉시 동결.
         freeze_s = float(self.get_parameter('s1_freeze_window_s').value)
         self._s1_freeze_window_ns = int(freeze_s * 1e9) if freeze_s > 0.0 else 0
-        # ADR-0040 D8 — min-rule debounce 연속 'ok' 프레임 수.
+        # ADR-0040 D8 — min-rule debounce 연속 'ok' 수. 단위는 OVD 프레임이 아니라 이 노드의 타이머 틱
+        # (publish_rate_hz) — 틱마다 캐시된 최신 검출을 다시 넣는다(2026-11-29 실측, D8 Amendment).
         self._s1_min_persist_frames = int(self.get_parameter('s1_min_persist_frames').value)
         ovd_topic = str(self.get_parameter('ovd_detection_topic').value)
         sigma_topic = str(self.get_parameter('sigma_raw_topic').value)
