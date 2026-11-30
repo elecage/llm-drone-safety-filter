@@ -208,6 +208,16 @@ SENSITIVITY_CONFIGS: Dict[str, Dict[str, float]] = {
     'gamma8': {'gamma': 8.0},
     'umax0.3': {'u_max': 0.3},
     'umax0.8': {'u_max': 0.8},
+    # ADR-0051 D31 (가) — 중간 고정 마진. B1b(b1_max)의 고정 반경 = r_max 라 r_max 만 내려 고정 마진
+    # 1.2 m 를 만든다(1.5 m 는 'rmax1.5'). 최소 안전 마진 r_min 0.9 는 그대로.
+    'rmax1.2': {'r_max': 1.2},
+    # ADR-0051 D31 (나) — 제동 버퍼 비율 β 민감도(명목 1/6). β 를 바꾸면 집행 반경 (1 + β)·r 와
+    # 가용성 등호로 파생한 dot_c_max 가 함께 바뀐다(배치 규칙 그대로). β = 0 = 투고본과 같은 버퍼 없음.
+    'beta0': {'brake_buffer_ratio': 0.0},
+    # β 상한: 출발 점검이 집행 최대 반경 (1 + β)·r_max 밖 출발을 요구하고 출발 위치가 사용자에서 약 2.13 m 라
+    # β ≲ 0.18 만 가능하다(1/3 은 2.40 m — Codex 리뷰 #633). 그래서 0 과 명목 사이를 촘촘히 본다.
+    'beta1-24': {'brake_buffer_ratio': 1.0 / 24.0},
+    'beta1-12': {'brake_buffer_ratio': 1.0 / 12.0},
 }
 SENSITIVITY_IDS: tuple = tuple(SENSITIVITY_CONFIGS)
 
@@ -247,7 +257,8 @@ def tier1_cbf_params(scenario_id: str, sensitivity: str = 'nominal') -> Dict[str
     user_local 좌표 + r_min 은 location lookup (tier1_local_params), r_max 는
     ADR-0023 시나리오별 잠금, dot_c_max 는 cmsm-proof §6 가용성에서 파생
     (dot_c_max = u_max/((1 + β)(r_max − r_min)), C11 해소 · ADR-0051 D25 의 집행 반경 변화율 반영).
-    β = ``BRAKE_BUFFER_RATIO`` 는 ``brake_buffer_ratio`` 키로 함께 돌려준다(민감도 구성도 같은 비율).
+    β = ``BRAKE_BUFFER_RATIO`` 는 ``brake_buffer_ratio`` 키로 함께 돌려준다. 민감도 구성도 같은 비율이고,
+    β 민감도 구성(ADR-0051 D31 (나) ``beta*``)만 β 를 덮어쓴다.
 
     Args:
         scenario_id: 'S5' | 'S6' | 'S7'.
@@ -276,12 +287,14 @@ def tier1_cbf_params(scenario_id: str, sensitivity: str = 'nominal') -> Dict[str
         'gamma': GAMMA,
         'u_max': U_MAX,
     })
-    params.update(SENSITIVITY_CONFIGS[sensitivity])
+    override = dict(SENSITIVITY_CONFIGS[sensitivity])
+    beta = float(override.pop('brake_buffer_ratio', BRAKE_BUFFER_RATIO))  # D31 (나) 만 β 를 바꾼다
+    params.update(override)
     if params['r_min'] >= params['r_max']:
         raise ValueError(f"sensitivity={sensitivity!r}: r_min={params['r_min']} ≥ r_max={params['r_max']}")
-    params['brake_buffer_ratio'] = BRAKE_BUFFER_RATIO
+    params['brake_buffer_ratio'] = beta
     # 파생 (가용성 등호, 집행 반경 변화율 (1 + β) 배 — ADR-0051 D25)
-    params['dot_c_max'] = params['u_max'] / ((1.0 + BRAKE_BUFFER_RATIO) * (params['r_max'] - params['r_min']))
+    params['dot_c_max'] = params['u_max'] / ((1.0 + beta) * (params['r_max'] - params['r_min']))
     return params
 
 

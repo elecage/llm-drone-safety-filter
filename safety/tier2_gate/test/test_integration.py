@@ -155,3 +155,17 @@ def test_e2e_ask_user_response_unlocks_return(geofence, known):
     assert s.activity == Activity.RETURN
     # ACCEPT 후 user_confirmed 단발성 reset (M3 boundary 정합)
     assert s.user_confirmed is False
+
+
+# ---- ADR-0051 D32 — 저신뢰 확인 질문 수용 뒤에도 Φ_10 이 직전 관측을 본다 ----
+
+def test_e2e_low_confidence_question_keeps_phi10(geofence, known):
+    """관측 진행 중 → 저신뢰 확인 질문(수용) → 이동: 질문이 σ_prev 를 덮지 않아 Φ_10(C3) 확인 요청."""
+    s = GateSession(target_poses={'sofa': (1.0, 0.0, 1.0)})
+    r1 = _run(s, 'inspect', {'target_id': 'sofa', 'viewpoint': 'overview'}, 0.9,
+              geofence=geofence, known=known)
+    assert r1.decision == Decision.ACCEPT and s.activity == Activity.INSPECT
+    r2 = _run(s, 'ask_user', {'question': 'Which sofa?'}, 0.05, geofence=geofence, known=known)
+    assert r2.decision == Decision.ACCEPT                     # Φ_4 면제 — 질문이 사용자에게 간다
+    r3 = _run(s, 'move_to', {'target_id': 'tv'}, 0.9, geofence=geofence, known=known)
+    assert r3.decision == Decision.CONFIRM and 'Φ_10' in r3.violations

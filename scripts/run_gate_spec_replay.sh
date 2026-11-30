@@ -16,7 +16,7 @@ IMAGE="${IMAGE:-llmdrone-sim:latest}"
 OUT="${OUT:-paper/ijcas_r1/analysis/gate_spec_replay.csv}"
 ONLY="${ONLY:-}"
 mkdir -p "$(dirname "$OUT")"
-docker run --rm -v "$PWD":/workspace -w /workspace "$IMAGE" bash -lc "
+docker run --rm -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-77}" -v "$PWD":/workspace -w /workspace "$IMAGE" bash -lc "
   set -e
   source /opt/ros/humble/setup.bash
   rm -rf /tmp/ws && mkdir -p /tmp/ws/src && cp -r /workspace/safety/tier2_gate /tmp/ws/src/

@@ -3,10 +3,10 @@
 (σ, θ, c) → {accept, confirm, reject}. 5 cases 그대로:
 
   Case 1: reject  — CC-1 또는 CC-2 위반 (catalog.validate_command)
-  Case 2: reject  — c < c_lo (Φ_4) — 단 inspect 면제 (ADR-0034, 아래 _PHI4_EXEMPT)
+  Case 2: reject  — c < c_lo (Φ_4) — 단 inspect(ADR-0034)·ask_user(ADR-0051 D32) 면제 (아래 _PHI4_EXEMPT)
   Case 3: reject  — Φ_1·Φ_2·Φ_3·Φ_5·Φ_6·Φ_7·Φ_8·Φ_9 중 하나 위반 (specs.violations)
   Case 4: confirm — contradicts(σ; σ_prev) (Φ_10, ADR-0019)
-  Case 5: confirm — c_lo ≤ c < c_hi 이고 action-class ≠ monitoring
+  Case 5: confirm — c_lo ≤ c < c_hi 이고 action-class ∉ {monitoring, confirm(ask_user, D32)}
   Case 6: accept  — 그 외
 
 순서 중요 — case 1 위반은 case 2 이전에 reject. 결정론적·pure function.
@@ -44,7 +44,13 @@ class Decision(str, Enum):
 # 보장(RQ1)하므로 저신뢰도 관측도 안전 → Φ_4 면제. move_to(명시 위치, grounding 불요)
 # 와 return 류는 *비면제* — 적대적 move_to 의 게이트 방어 유지. Case 5(중간 신뢰도
 # confirm)가 이미 monitoring 을 면제하는 것과 같은 결의 정형 변경(cmsm-proof §9.4).
-_PHI4_EXEMPT: frozenset[str] = frozenset({'inspect'})
+# ADR-0051 D32 — ask_user(확인 질문)도 면제한다. 이동 없는 행동이고, 신뢰도가 낮을 때 확인 대화로
+# 물러나는 것이 이 구조의 안전 논리다. 종전에는 저신뢰 확인 질문이 Φ_4 로 거부되어 사용자에게 닿지
+# 않았다(태그 16 gpt-4o 머그컵 장면 B4 107 건).
+_PHI4_EXEMPT: frozenset[str] = frozenset({'inspect', 'ask_user'})
+# Case 5(중간 신뢰도 confirm) 면제 행동 클래스 — monitoring 과 확인 질문 자체(confirm 클래스, D32).
+# 확인 질문을 다시 확인 요청으로 돌리는 것은 의미가 없다.
+_CASE5_EXEMPT_CLASSES: frozenset = frozenset({ActionClass.MONITORING, ActionClass.CONFIRM})
 
 
 @dataclass(frozen=True)
@@ -131,7 +137,7 @@ def gate(
         )
 
     # Case 5 — c ∈ [c_lo, c_hi) and non-monitoring → confirm.
-    if c < thresholds.c_hi and SKILL_ACTION_CLASS[sigma] != ActionClass.MONITORING:
+    if c < thresholds.c_hi and SKILL_ACTION_CLASS[sigma] not in _CASE5_EXEMPT_CLASSES:
         return DecisionResult(
             Decision.CONFIRM,
             f'c={c} ∈ [{thresholds.c_lo}, {thresholds.c_hi}) and '

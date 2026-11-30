@@ -61,6 +61,19 @@ def test_on_accept_move_to_keeps_activity_idle_resets_n_sc():
     assert s.activity == Activity.IDLE
 
 
+def test_on_accept_ask_user_keeps_session_state():
+    """ADR-0051 D32 — 확인 질문 수용은 σ_prev · activity · n_sc · user_confirmed 를 바꾸지 않는다."""
+    s = GateSession()
+    s.on_accept('inspect', {'target_id': 'sofa', 'viewpoint': 'overview'})
+    s.n_sc = 2
+    s.user_confirmed = True
+    s.on_accept('ask_user', {'question': 'Which one?'})
+    assert s.sigma_prev == 'inspect'
+    assert s.theta_prev == {'target_id': 'sofa', 'viewpoint': 'overview'}
+    assert s.activity == Activity.INSPECT
+    assert s.n_sc == 2 and s.user_confirmed is True
+
+
 def test_on_accept_inspect_transitions_to_inspect():
     s = GateSession()
     s.on_accept('inspect', {'target_id': 'sofa', 'viewpoint': 'overview'})

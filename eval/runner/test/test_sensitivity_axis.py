@@ -78,7 +78,8 @@ def test_grid_expansion():
     cfg = RunConfig(scenarios=['S6'], baselines=['b2'], faults=['none_baseline'], n_episodes=2,
                     output_root=Path('x'), sensitivities=SENSITIVITY_IDS)
     trials = select_trials(cfg)
-    assert len(trials) == 16 and len({t.trial_id for t in trials}) == 16
+    n = 2 * len(SENSITIVITY_IDS)
+    assert len(trials) == n and len({t.trial_id for t in trials}) == n
     assert {it['sensitivity'] for it in plan_to_json_obj(plan_run(cfg))['trials']} == set(SENSITIVITY_IDS)
     # seed 는 구성과 무관(같은 에피소드의 구성들이 같은 실현을 공유 — 짝지은 비교)
     by_ep = {}

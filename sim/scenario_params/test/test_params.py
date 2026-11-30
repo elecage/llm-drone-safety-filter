@@ -325,15 +325,38 @@ def test_sensitivity_nominal_equals_default():
 def test_sensitivity_single_factor_and_rederived_dot_c_max():
     from scenario_params.params import SENSITIVITY_CONFIGS, tier1_cbf_params
     base = tier1_cbf_params('S6')
-    assert len(SENSITIVITY_CONFIGS) == 8
+    assert len(SENSITIVITY_CONFIGS) == 12
     for name, over in SENSITIVITY_CONFIGS.items():
         p = tier1_cbf_params('S6', name)
-        changed = {k for k in ('r_min', 'r_max', 'gamma', 'u_max') if p[k] != base[k]}
+        changed = {k for k in ('r_min', 'r_max', 'gamma', 'u_max', 'brake_buffer_ratio')
+                   if p[k] != base[k]}
         assert changed == set(over), name                       # 한 인자만(명목은 0 개)
         assert p['dot_c_max'] == pytest.approx(
             p['u_max'] / ((1 + p['brake_buffer_ratio']) * (p['r_max'] - p['r_min'])))
-        assert p['brake_buffer_ratio'] == base['brake_buffer_ratio']  # 버퍼 비율 고정(D25)
+        if 'brake_buffer_ratio' not in over:
+            assert p['brake_buffer_ratio'] == base['brake_buffer_ratio']  # 버퍼 비율 고정(D25)
         assert p['user_local_x'] == base['user_local_x']       # 사용자 위치 불변
+
+
+def test_beta_sensitivity_values():
+    """ADR-0051 D31 (나): β ∈ {0, 1/24, 1/12, 1/6(명목)}, dot_c_max 는 β 로 다시 파생."""
+    from scenario_params.params import BRAKE_BUFFER_RATIO, tier1_cbf_params
+    got = {s: tier1_cbf_params('S6', s)['brake_buffer_ratio']
+           for s in ('beta0', 'beta1-24', 'beta1-12', 'nominal')}
+    assert got == pytest.approx({'beta0': 0.0, 'beta1-24': 1 / 24, 'beta1-12': 1 / 12,
+                                 'nominal': BRAKE_BUFFER_RATIO})
+    assert tier1_cbf_params('S6', 'beta0')['dot_c_max'] == pytest.approx(0.5 / 0.9)
+    assert tier1_cbf_params('S6', 'beta0')['r_max'] == tier1_cbf_params('S6')['r_max']
+
+
+def test_sensitivity_start_geometry_feasible():
+    """출발 점검(집행 최대 반경 밖 출발)이 모든 구성에서 출발 위치(사용자에서 약 2.13 m)로 통과 가능
+    (Codex 리뷰 #633 — β 1/3 은 2.40 m 라 불가였다)."""
+    from scenario_params.params import SENSITIVITY_IDS, enforced_radius, tier1_cbf_params
+    for sid in ('S5', 'S6'):
+        for s in SENSITIVITY_IDS:
+            p = tier1_cbf_params(sid, s)
+            assert enforced_radius(p['r_max'], p['brake_buffer_ratio']) <= 2.10 + 1e-9, (sid, s)
 
 
 def test_sensitivity_values_match_review_plan():
@@ -341,8 +364,8 @@ def test_sensitivity_values_match_review_plan():
     from scenario_params.params import SENSITIVITY_IDS, tier1_cbf_params
     vals = {k: sorted({tier1_cbf_params('S6', s)[k] for s in SENSITIVITY_IDS})
             for k in ('r_min', 'r_max', 'gamma', 'u_max')}
-    assert vals == {'r_min': [0.6, 0.9, 1.2], 'r_max': [1.5, 1.8], 'gamma': [2.0, 4.0, 8.0],
-                    'u_max': [0.3, 0.5, 0.8]}
+    assert vals == {'r_min': [0.6, 0.9, 1.2], 'r_max': [1.2, 1.5, 1.8], 'gamma': [2.0, 4.0, 8.0],
+                    'u_max': [0.3, 0.5, 0.8]}   # r_max 1.2 = D31 (가) 중간 고정 마진
 
 
 def test_sensitivity_invalid():

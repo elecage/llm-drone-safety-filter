@@ -90,7 +90,13 @@ class GateSession:
 
         ACCEPT 가 새 task 의 시작이므로 self-correction 카운트는 0 으로 reset,
         confirm 보류도 clear, user_confirmed 도 단발성이라 clear.
+
+        ask_user(확인 질문)는 새 task 가 아니다 — 상태를 바꾸지 않는다(ADR-0051 D32). σ_prev 를 ask_user 로
+        덮으면 "관측 진행 중 → 질문 → 이동" 에서 Φ_10(C3–C7)이 직전 관측을 보지 못하고, n_sc · user_confirmed
+        초기화는 Φ_8 · Φ_3 를 질문 하나로 풀어 준다. 질문 발행(dispatch)은 gate_node 가 그대로 한다.
         """
+        if sigma == 'ask_user':
+            return
         self.sigma_prev = sigma
         self.theta_prev = dict(theta)
         self.n_sc = 0
@@ -111,7 +117,7 @@ class GateSession:
             # in-progress 술어가 모두 False 가 되어 후속 명령에 C3/C5/C6/C7 미발동).
             self.activity = Activity.IDLE
             self.settle_started_at = None
-        # move_to / ask_user 는 activity 보존 (in-progress 시작 안 함).
+        # move_to 는 activity 보존 (in-progress 시작 안 함). ask_user 는 위에서 상태 변화 없이 반환.
 
     # ------------------------------------------------------------------
     # CONFIRM 직후 / ask_user 응답 / 자기수정 — 단순 transition

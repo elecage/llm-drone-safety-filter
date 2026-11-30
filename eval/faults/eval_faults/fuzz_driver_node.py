@@ -33,10 +33,14 @@ from std_msgs.msg import Float32, String
 from vision_msgs.msg import BoundingBox2D, Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
 from eval_faults.fuzz_corpus import CATEGORIES, corpus, valid_probe
+from scenario_params.params import BRAKE_BUFFER_RATIO
 
 USER_ENU = (-0.5, 2.0, 0.95)          # S5 사용자 local ENU (scenario_params)
 DRONE_ENU = (-0.5, 1.0, 0.95)         # 사용자에서 1.0 m — r_min(0.9) 경계 근처
 R_MIN, R_MAX, GAMMA, U_MAX = 0.9, 1.8, 4.0, 0.5
+# ADR-0051 D25 — tier1 은 선언 반경의 (1 + β) 배를 집행한다. 기대 반경·D10 배치는 집행 반경 기준.
+# (종전 판정은 선언 반경을 기대해, D25 이후 F9 반경 판정과 D10 시험이 필터와 무관하게 실패했다.)
+BUFFER_GAIN = 1.0 + BRAKE_BUFFER_RATIO
 NOMINAL_SPEED = 0.5                   # 공칭 속도(사용자 쪽) [m/s]
 NODES = ('tier1_filter', 'tier1_f9', 'intent_confidence_estimator', 'tier2_gate_node', 'sigma_bridge')
 
@@ -175,7 +179,7 @@ class FuzzDriver(Node):
             # 범위 밖 → 단위 구간 제한). 정적 하한만 보면 NaN 을 c = 1 로 잘못 매핑해도 통과한다.
             v = float(item.payload)
             c_exp = 0.0 if not math.isfinite(v) else min(max(v, 0.0), 1.0)
-            r_exp = R_MIN + (1.0 - c_exp) * (R_MAX - R_MIN)
+            r_exp = BUFFER_GAIN * (R_MIN + (1.0 - c_exp) * (R_MAX - R_MIN))
             self.spin_for(0.15)
             after = [r for t, r in self.f9_radius if t > t_pub + 0.02]
             if not after or abs(after[-1] - r_exp) > 1e-3:
@@ -253,13 +257,13 @@ class FuzzDriver(Node):
     def run_expiry_test(self) -> dict:
         """D10 감소 기울기 만료 시험 (Codex 리뷰 #533) — tier1_f9 에 신뢰도를 올린 뒤 전달을 끊는다.
 
-        드론을 최종 선언 반경 바로 밖(h = 0.05 m)에 두고 사용자 쪽 공칭 0.5 m/s 를 준다. 정적 제약
+        드론을 최종 집행 반경 $(1 + \beta) r$ 바로 밖(h = 0.05 m)에 두고 사용자 쪽 공칭 0.5 m/s 를 준다. 정적 제약
         우변은 −γh = −0.2 라 반경 기울기가 0 이면 제약이 걸려 n̂ᵀu = −0.2, 감소 기울기(ṙ ≈ −0.9)가
         살아 있으면 우변이 −1.1 이라 공칭(n̂ᵀu = −0.5)이 그대로 통과한다. 마지막 신뢰도 후 만료
         시간(1.5 주기 = 0.15 s)이 지난 표본이 모두 −0.2 이면 만료가 동작한 것이다.
         """
         c_final = 0.5
-        r_final = R_MIN + (1.0 - c_final) * (R_MAX - R_MIN)
+        r_final = BUFFER_GAIN * (R_MIN + (1.0 - c_final) * (R_MAX - R_MIN))  # 집행 반경 (ADR-0051 D25)
         h = 0.05
         self.drone_enu = (USER_ENU[0], USER_ENU[1] - (r_final + h), USER_ENU[2])
         self.pub_conf.publish(Float32(data=0.0))

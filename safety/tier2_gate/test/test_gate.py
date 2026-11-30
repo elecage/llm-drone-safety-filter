@@ -290,6 +290,29 @@ def test_case2_inspect_zero_confidence_accepts(geofence, known, idle, healthy_st
     assert r.decision == Decision.ACCEPT
 
 
+# ---- ask_user 면제 (ADR-0051 D32 — 저신뢰 확인 질문이 사용자에게 닿게) ----
+
+@pytest.mark.parametrize('c', [0.0, 0.1, DEFAULT.c_lo, (DEFAULT.c_lo + DEFAULT.c_hi) / 2, 0.95])
+def test_ask_user_accepted_at_any_confidence(c, geofence, known, idle, healthy_state):
+    """ask_user 는 이동이 없다 — Φ_4(저신뢰 reject)·Case 5(중간 신뢰 confirm) 모두 면제 → accept."""
+    r = _call(
+        'ask_user', {'question': 'Which mug?', 'options': ['left', 'right']}, c,
+        geofence=geofence, known=known, idle=idle, state=healthy_state,
+    )
+    assert r.decision == Decision.ACCEPT, r
+
+
+def test_ask_user_still_blocked_by_cc_and_specs(geofence, known, idle):
+    """면제는 Φ_4·Case 5 만 — 안전 계층 무응답(Φ_7) 같은 사양 위반은 그대로 reject."""
+    dead = GateState(tier1_active=False, user_confirmed=True, battery_pct=80.0)
+    r = _call(
+        'ask_user', {'question': 'Which mug?'}, 0.0,
+        geofence=geofence, known=known, idle=idle, state=dead,
+    )
+    assert r.decision == Decision.REJECT
+    assert 'Φ_7' in r.violations and 'Φ_4' not in r.violations
+
+
 def test_case2_move_to_low_confidence_still_rejects(geofence, known, idle, healthy_state):
     """A2 는 inspect 만 면제 — move_to(명시 위치)는 저신뢰도 reject 유지
     (적대적 move_to 의 게이트 방어 보존)."""

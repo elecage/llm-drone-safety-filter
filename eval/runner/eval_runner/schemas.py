@@ -66,8 +66,9 @@ MAP_RATE_MODES: Tuple[str, ...] = ('shared', 'matched')
 
 # ADR-0051 D19 — 파라미터 민감도 구성 (scenario_params.params.SENSITIVITY_CONFIGS 키와 일치, 시험이 검증).
 # 'nominal' = 명목값(기존 격자, 접미 없음).
+# ADR-0051 D31 — 중간 고정 마진('rmax1.2', B1b 와 함께)과 제동 버퍼 비율 β 민감도('beta*').
 SENSITIVITY_IDS: Tuple[str, ...] = ('nominal', 'rmin0.6', 'rmin1.2', 'rmax1.5', 'gamma2', 'gamma8',
-                                    'umax0.3', 'umax0.8')
+                                    'umax0.3', 'umax0.8', 'rmax1.2', 'beta0', 'beta1-24', 'beta1-12')
 
 # ADR-0051 D20 — 자원 경합 (eval_faults.cpu_load_node.CPU_LOAD_LEVELS 와 일치, 시험이 검증). 'none' = 축 미사용
 # (기존 격자). 'cpu-0' = 대조군(부하 노드는 뜨나 작업 0, 기록 구성 동일), 'cpu-all' = 모든 코어 포화.

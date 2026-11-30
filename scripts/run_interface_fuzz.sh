@@ -7,6 +7,8 @@
 # px4_msgs 는 리포 install/ 의 기존 빌드를 쓰고, 대상 패키지만 /tmp/ws 에 덮어 빌드한다.
 # 출력: paper/ijcas_r1/analysis/interface_fuzz.csv + 노드 로그 tail. 종료 코드: 전 범주 통과 0.
 #
+# ROS 도메인: 기본 77 — 같은 호스트에서 도는 시뮬레이션(영속 셸, 도메인 0)과 토픽이 섞이지 않게 한다
+# (2026-11-29 Mac mini 재측정에서 같은 도메인의 영속 셸 토픽이 섞여 F1–F8 이 거짓 실패).
 # 사용:  bash scripts/run_interface_fuzz.sh          (로컬 Docker — Mac mini 측정과 무관)
 #        CATS="F2 F3" bash scripts/run_interface_fuzz.sh
 set -uo pipefail
@@ -15,7 +17,7 @@ IMAGE="${IMAGE:-llmdrone-sim:latest}"
 OUT="${OUT:-paper/ijcas_r1/analysis/interface_fuzz.csv}"
 CATS="${CATS:-}"
 mkdir -p "$(dirname "$OUT")"
-docker run --rm -v "$PWD":/workspace -w /workspace "$IMAGE" bash -lc "
+docker run --rm -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-77}" -v "$PWD":/workspace -w /workspace "$IMAGE" bash -lc "
   source /opt/ros/humble/setup.bash
   source /workspace/install/setup.bash
   rm -rf /tmp/ws && mkdir -p /tmp/ws/src
@@ -33,7 +35,7 @@ for k, v in g('S5').items(): print(f'    {k}: {json.dumps(v)}')
 PY
   mkdir -p /tmp/logs
   ros2 run intent_confidence estimator_node --ros-args -p estimator_mode:=live -p scenario:=S5 \
-      -p dot_c_max:=0.5555555555555556 >/tmp/logs/estimator.log 2>&1 &
+      -p dot_c_max:=\$(python3 -c 'from scenario_params.params import tier1_cbf_params as t; print(t(\"S5\")[\"dot_c_max\"])') >/tmp/logs/estimator.log 2>&1 &
   ros2 run tier2_gate gate_node --ros-args --params-file /tmp/gate_params.yaml \
       -p command_topic:=/intent/llm_sigma_raw -p dispatch_topic:=/fuzz/dispatch \
       -p decision_topic:=/tier2/decision >/tmp/logs/gate.log 2>&1 &
