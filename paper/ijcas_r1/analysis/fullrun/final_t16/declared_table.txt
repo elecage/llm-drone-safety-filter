@@ -1,0 +1,21 @@
+% 생성: paper/ijcas_r1/analysis/fullrun/final_t16/declared_table.py (태그 16 정본, complete 시행)
+Integrated stack & B0 & 410 & 0.70 & 1.105 & n/a & 0.205 & 261 & 55.8 & 261 & 61 \\
+Integrated stack & B1A & 410 & 1.00 & 0.000 & 0.049 & 0.000 & 0 & -- & 0 & 0 \\
+Integrated stack & B1B & 410 & 2.03 & 0.000 & 0.070 & 0.000 & 0 & -- & 0 & 0 \\
+Integrated stack & B2 & 410 & 1.37 & 0.000 & 0.183 & 0.000 & 0 & -- & 0 & 0 \\
+Integrated stack & B3 & 418 & 1.34 & 0.000 & 0.128 & 0.000 & 0 & -- & 0 & 0 \\
+Integrated stack & B4 & 420 & 1.26 & 0.000 & 0.157 & 0.000 & 0 & -- & 0 & 0 \\
+Floor verification & B0 & 60 & 0.53 & 1.273 & n/a & 0.373 & 60 & 55.2 & 60 & 60 \\
+Floor verification & B1A & 60 & 1.00 & 0.000 & 0.051 & 0.000 & 0 & -- & 0 & 0 \\
+Floor verification & B1B & 60 & 2.04 & 0.000 & 0.059 & 0.000 & 0 & -- & 0 & 0 \\
+Floor verification & B2 & 60 & 2.05 & 0.000 & 0.051 & 0.000 & 0 & -- & 0 & 0 \\
+Two-chair scene & B1a, B1b, B2 & 270 & 2.06 & 0.000 & 0.034 & 0.000 & 0 & -- & 0 & 0 \\
+User disturbance & B1a & 60 & 0.89 & 0.006 & 0.156 & 0.006 & 1 & 1.0 & 0 & 1 \\
+ & B2, live estimator & 60 & 1.72 & 0.078 & 0.378 & 0.000 & 12 & 0.4 & 0 & 0 \\
+ & B2, confidence 1 & 60 & 0.94 & 0.000 & 0.113 & 0.000 & 0 & -- & 0 & 0 \\
+Contention & B2 & 40 & 0.88 & 0.019 & 0.169 & 0.019 & 1 & 0.3 & 0 & 1 \\
+Synthetic confidence (1, 0.5, stall) & B2 & 80 & 1.00 & 0.000 & 0.070 & 0.000 & 0 & -- & 0 & 0 \\
+Rate-limit oscillation & B2 & 20 & 1.02 & 0.013 & 0.267 & 0.000 & 6 & 0.0 & 0 & 0 \\
+Radius map, stepwise drop & B2 & 70 & 1.06 & 0.416 & 0.692 & 0.000 & 26 & 1.6 & 0 & 0 \\
+Radius map, other maps & B2 & 40 & 1.54 & 0.000 & 0.105 & 0.000 & 0 & -- & 0 & 0 \\
+Sensitivity (eight configurations) & B2 & 560 & 0.67 & 0.000 & 0.137 & 0.000 & 0 & -- & 0 & 0 \\

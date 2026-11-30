@@ -1,0 +1,5 @@
+# git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af  date_utc: 2026-11-29T02:27:43Z  host: sim-host.local
+변경: run_interface_fuzz.sh · run_gate_spec_replay.sh 의 docker run 에 -e ROS_DOMAIN_ID=77 만 추가(영속 셸 컨테이너와 ROS 도메인 분리 — 기본 브리지 네트워크 · 같은 도메인 0 에서 간섭 의심)
+fuzz rc=1
+replay rc=0
+latency rc=0

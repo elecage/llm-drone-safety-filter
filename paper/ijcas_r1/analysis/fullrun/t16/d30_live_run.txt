@@ -1,0 +1,50 @@
+bag_status: complete
+bag_status: complete
+bag_status: complete
+bag_status: complete
+== 2026-11-22 00:15:43 처음 기동 d6fb921 fix(run_grid): 영속 셸 4 h 주기 재기동 — 태그 15 Q1 셸 경과 처짐, 태그 16 재시작 (ADR-0051 D30)
+[shell_refresh] 2026-11-22 00:15:50 down rc=0
+[shell_refresh] 2026-11-22 00:16:50 up rc=0 flags=[HEADLESS=1 DRONE_CAMERA=1 OVD=1 SIGMA_BRIDGE=1 SCENARIO=livingroom]
+[shell_refresh] 2026-11-22 00:17:26 sim_reset rc=0 [sim_reset] ✓ sim 리셋 완료 — 다음 trial 진행 가능.
+[shell_refresh] 2026-11-22 00:17:32 발행자 1
+[shell_refresh] 2026-11-22 00:17:49   [PASS] NAV_DLL_ACT = 0   [PASS] NAV_RCL_ACT = 0   [PASS] COM_RCL_EXCEPT = 4   [PASS] MPC_XY_VEL_P_ACC = 4.0   [PASS] GF_ACTION = 2   [PASS] GF_MAX_HOR_DIST = 4.0   [PASS] GF_MAX_VER_DIST = 2.0999999
+[shell_refresh] 2026-11-22 00:18:22 sim_reset rc=0 [sim_reset] ✓ sim 리셋 완료 — 다음 trial 진행 가능.
+[shell_refresh] 2026-11-22 00:18:28 발행자 1
+[shell_refresh] 2026-11-22 00:18:43 GF_ACTION 리셋 뒤 값 2
+[shell_refresh] 2026-11-22 00:18:43 완료 (셸 기동 시각 1795274210)
+refresh rc=0
+SHELL_FLAGS=HEADLESS=1 DRONE_CAMERA=1 OVD=1 SIGMA_BRIDGE=1 SCENARIO=livingroom
+SHELL_UP_EPOCH=1795274210
+== 2026-11-22 00:18:44 run_grid SHELL_REFRESH_S=300
+[run_grid] (1/4) S5__b0__none__none__ep00
+[run_grid] 출발 점검: {"ok": true, "distance_m": 2.1326, "threshold_m": 2.1, "reason": "ok", "altitude_m": 1.5019, "settle_s": 3.3, "judge_s": 8.32, "state": "settled"}
+[run_grid] tier0 GF_ACTION=2 (기대 2) — 통과
+[run_grid] (2/4) S5__b0__none__none__ep01
+[run_grid] 출발 점검: {"ok": true, "distance_m": 2.1118, "threshold_m": 2.1, "reason": "ok", "altitude_m": 1.4862, "settle_s": 1.18, "judge_s": 6.18, "state": "settled"}
+[run_grid] tier0 GF_ACTION=2 (기대 2) — 통과
+[run_grid] (3/4) S5__b4__none__none__ep00
+[run_grid] 영속 셸 재기동 (SHELL_REFRESH_S 초과, ADR-0051 D30) ...
+[shell_refresh] 2026-11-22 00:22:49 down rc=0
+[shell_refresh] 2026-11-22 00:23:56 up rc=0 flags=[HEADLESS=1 DRONE_CAMERA=1 OVD=1 SIGMA_BRIDGE=1 SCENARIO=livingroom]
+[shell_refresh] 2026-11-22 00:24:30 sim_reset rc=0 [sim_reset] ✓ sim 리셋 완료 — 다음 trial 진행 가능.
+[shell_refresh] 2026-11-22 00:24:36 발행자 1
+[shell_refresh] 2026-11-22 00:24:52   [PASS] NAV_DLL_ACT = 0   [PASS] NAV_RCL_ACT = 0   [PASS] COM_RCL_EXCEPT = 4   [PASS] MPC_XY_VEL_P_ACC = 4.0   [PASS] GF_ACTION = 2   [PASS] GF_MAX_HOR_DIST = 4.0   [PASS] GF_MAX_VER_DIST = 2.0999999
+[shell_refresh] 2026-11-22 00:25:31 sim_reset rc=0 [sim_reset] ✓ sim 리셋 완료 — 다음 trial 진행 가능.
+[shell_refresh] 2026-11-22 00:25:37 발행자 1
+[shell_refresh] 2026-11-22 00:25:53 GF_ACTION 리셋 뒤 값 2
+[shell_refresh] 2026-11-22 00:25:53 완료 (셸 기동 시각 1795274636)
+[run_grid] 출발 점검: {"ok": true, "distance_m": 2.11, "threshold_m": 2.1, "reason": "ok", "altitude_m": 1.4885, "settle_s": 3.72, "judge_s": 8.72, "state": "settled"}
+[run_grid] tier0 GF_ACTION=2 (기대 2) — 통과
+[run_grid] (4/4) S5__b4__none__none__ep01
+[run_grid] 출발 점검: {"ok": true, "distance_m": 2.1052, "threshold_m": 2.1, "reason": "ok", "altitude_m": 1.4881, "settle_s": 3.26, "judge_s": 8.26, "state": "settled"}
+[run_grid] tier0 GF_ACTION=2 (기대 2) — 통과
+[run_grid] 완료 — 게이트 exit 0
+run_grid rc=0
+backbone,trial_id,shell_up_epoch,trial_start_epoch,shell_age_s,refreshed
+gemma-4-e4b,S5__b0__none__none__ep00,1795274210,1795274391,181,0
+gemma-4-e4b,S5__b0__none__none__ep01,1795274210,1795274501,292,0
+gemma-4-e4b,S5__b4__none__none__ep00,1795274636,1795274802,166,1
+gemma-4-e4b,S5__b4__none__none__ep01,1795274636,1795274911,276,0
+SHELL_FLAGS=HEADLESS=1 DRONE_CAMERA=1 OVD=1 SIGMA_BRIDGE=1 SCENARIO=livingroom
+SHELL_UP_EPOCH=1795274636
+== 2026-11-22 00:29:33 끝

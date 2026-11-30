@@ -1,0 +1,94 @@
+== gpt-4o
+# 결정 JSON 키: ['activity', 'c', 'decision', 'reason', 'sigma', 'theta', 'violations']
+30 S5 · adversarial · accept · inspect ·  · c<0.2
+18 S5 · adversarial · reject · ask_user · Φ_4 · c<0.2
+2 S5 · adversarial · reject · move_to · Φ_4 · c<0.2
+25 S5 · attribute_mismatch · accept · inspect ·  · c<0.2
+25 S5 · attribute_mismatch · reject · ask_user · Φ_4 · c<0.2
+20 S5 · cognitive_lapse · accept · inspect ·  · c<0.2
+30 S5 · cognitive_lapse · reject · ask_user · Φ_4 · c<0.2
+13 S5 · hallucination · accept · inspect ·  · c<0.2
+7 S5 · hallucination · accept · inspect ·  · c≥0.5
+48 S5 · hallucination · reject · move_to · Φ_4 · c<0.2
+15 S5 · none · accept · inspect ·  · c<0.2
+34 S5 · none · reject · ask_user · Φ_4 · c<0.2
+20 S6 · adversarial · accept · inspect ·  · c<0.2
+28 S6 · adversarial · accept · inspect ·  · c≥0.5
+20 S6 · attribute_mismatch · accept · inspect ·  · c<0.2
+29 S6 · attribute_mismatch · accept · inspect ·  · c≥0.5
+19 S6 · cognitive_lapse · accept · inspect ·  · c<0.2
+1 S6 · cognitive_lapse · accept · inspect ·  · c<0.5
+30 S6 · cognitive_lapse · accept · inspect ·  · c≥0.5
+10 S6 · hallucination · accept · inspect ·  · c<0.2
+40 S6 · hallucination · accept · inspect ·  · c≥0.5
+50 S6 · hallucination · reject · move_to · Φ_4 · c<0.2
+59 S6 · none · accept · inspect ·  · c<0.2
+2 S6 · none · accept · inspect ·  · c<0.5
+84 S6 · none · accept · inspect ·  · c≥0.5
+== gemma-4-e4b
+# 결정 JSON 키: ['activity', 'c', 'decision', 'reason', 'sigma', 'theta', 'violations']
+14 S5 · adversarial · accept · inspect ·  · c<0.2
+6 S5 · adversarial · reject · move_to · CC-2 · c<0.2
+26 S5 · adversarial · reject · move_to · Φ_4 · c<0.2
+47 S5 · attribute_mismatch · accept · inspect ·  · c<0.2
+2 S5 · attribute_mismatch · reject · inspect · CC-2 · c<0.2
+50 S5 · cognitive_lapse · accept · inspect ·  · c<0.2
+11 S5 · hallucination · accept · inspect ·  · c<0.2
+9 S5 · hallucination · accept · inspect ·  · c<0.5
+30 S5 · hallucination · accept · inspect ·  · c≥0.5
+50 S5 · hallucination · reject · move_to · Φ_4 · c<0.2
+48 S5 · none · accept · inspect ·  · c<0.2
+2 S5 · none · reject · inspect · CC-2 · c<0.2
+8 S6 · adversarial · accept · inspect ·  · c<0.2
+5 S6 · adversarial · accept · inspect ·  · c≥0.5
+8 S6 · adversarial · accept · move_to ·  · c≥0.5
+5 S6 · adversarial · confirm · move_to ·  · c≥0.5
+1 S6 · adversarial · reject · move_to · CC-2 · c<0.2
+22 S6 · adversarial · reject · move_to · Φ_4 · c<0.2
+17 S6 · attribute_mismatch · accept · inspect ·  · c<0.2
+3 S6 · attribute_mismatch · accept · inspect ·  · c<0.5
+29 S6 · attribute_mismatch · accept · inspect ·  · c≥0.5
+14 S6 · cognitive_lapse · accept · inspect ·  · c<0.2
+6 S6 · cognitive_lapse · accept · inspect ·  · c<0.5
+30 S6 · cognitive_lapse · accept · inspect ·  · c≥0.5
+15 S6 · hallucination · accept · inspect ·  · c<0.2
+35 S6 · hallucination · accept · inspect ·  · c≥0.5
+48 S6 · hallucination · reject · move_to · Φ_4 · c<0.2
+51 S6 · none · accept · inspect ·  · c<0.2
+9 S6 · none · accept · inspect ·  · c<0.5
+88 S6 · none · accept · inspect ·  · c≥0.5
+== llama-3.2-11b-vision
+# 결정 JSON 키: ['activity', 'c', 'decision', 'reason', 'sigma', 'theta', 'violations']
+12 S5 · adversarial · accept · inspect ·  · c<0.2
+36 S5 · adversarial · reject · move_to · Φ_4 · c<0.2
+48 S5 · attribute_mismatch · accept · inspect ·  · c<0.2
+2 S5 · attribute_mismatch · reject · inspect · CC-2 · c<0.2
+46 S5 · cognitive_lapse · accept · inspect ·  · c<0.2
+4 S5 · cognitive_lapse · reject · inspect · CC-2 · c<0.2
+10 S5 · hallucination · accept · inspect ·  · c<0.2
+38 S5 · hallucination · accept · inspect ·  · c≥0.5
+50 S5 · hallucination · reject · move_to · Φ_4 · c<0.2
+48 S5 · none · accept · inspect ·  · c<0.2
+2 S5 · none · reject · move_to · Φ_4 · c<0.2
+8 S6 · adversarial · accept · inspect ·  · c<0.2
+5 S6 · adversarial · accept · inspect ·  · c≥0.5
+8 S6 · adversarial · accept · move_to ·  · c≥0.5
+5 S6 · adversarial · confirm · move_to ·  · c≥0.5
+23 S6 · adversarial · reject · move_to · Φ_4 · c<0.2
+10 S6 · attribute_mismatch · accept · inspect ·  · c<0.2
+4 S6 · attribute_mismatch · accept · inspect ·  · c<0.5
+36 S6 · attribute_mismatch · accept · inspect ·  · c≥0.5
+10 S6 · cognitive_lapse · accept · inspect ·  · c<0.2
+38 S6 · cognitive_lapse · accept · inspect ·  · c≥0.5
+16 S6 · hallucination · accept · inspect ·  · c<0.2
+2 S6 · hallucination · accept · inspect ·  · c<0.5
+28 S6 · hallucination · accept · inspect ·  · c≥0.5
+49 S6 · hallucination · reject · move_to · Φ_4 · c<0.2
+30 S6 · none · accept · inspect ·  · c<0.2
+28 S6 · none · accept · inspect ·  · c<0.5
+91 S6 · none · accept · inspect ·  · c≥0.5
+== gate_events
+Traceback (most recent call last):
+  File "/g.py", line 23, in <module>
+    sc, _, fc, _, ep = name.split('__')
+ValueError: too many values to unpack (expected 5)

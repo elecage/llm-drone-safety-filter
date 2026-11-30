@@ -1,0 +1,5 @@
+backbone,trial,z0,d0,zmin,t_zmin,llm_t,zmin_before_llm
+gemma-4-e4b,S5__b0__none__none__ep00,1.500,2.1351,1.486,7.44,4.67,1.492
+gemma-4-e4b,S5__b0__none__none__ep01,1.493,2.1145,1.485,10.38,1.00,1.486
+gemma-4-e4b,S5__b4__none__none__ep00,1.503,2.1017,1.487,4.20,5.47,1.487
+gemma-4-e4b,S5__b4__none__none__ep01,1.502,2.0989,1.486,4.14,12.55,1.486

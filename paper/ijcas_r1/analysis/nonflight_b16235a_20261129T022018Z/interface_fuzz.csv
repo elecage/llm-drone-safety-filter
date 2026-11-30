@@ -1,0 +1,11 @@
+# provenance: eval_faults.fuzz_driver_node (ADR-0051 D16 수준 1)
+category,n_items,alive_nodes,all_alive,probe_gate_decision,probe_bridge_waypoint,probe_estimator_report,probe_tier1_safe,probe_tier1_f9_safe,tier1_violations,tier1_f9_violations,c_violations,f9_radius_violations,dispatch_during,decisions_matched,wrong_accept,ok
+F1,28,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,101,0,0,0,1,,0
+F2,12,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,56,0,0,3,1,,0
+F3,18,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,54,0,0,8,1,,0
+F4,7,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,54,0,0,0,1,,0
+F5,11,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,50,0,0,11,1,,0
+F6,80,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,79,0,0,80,1,,0
+F7,231,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,121,0,0,200,,,0
+F8,11,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,4,56,0,0,0,,,0
+F9,48,tier1_filter;tier1_f9;intent_confidence_estimator;tier2_gate_node;sigma_bridge,1,1,1,1,1,1,0,110,0,48,0,,,0

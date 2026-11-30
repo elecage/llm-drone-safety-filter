@@ -1,0 +1,2 @@
+# provenance: runs=adr0051_d31_ua+adr0051_d31_fs (합성 규칙 없음 — 각 run 의 complete trial 전부) script=paper/figures/scripts/extract_per_trial.py --runs (complete bag 만; 집계기 compute_record 동일 경로)
+run,backbone,trial_id,reason

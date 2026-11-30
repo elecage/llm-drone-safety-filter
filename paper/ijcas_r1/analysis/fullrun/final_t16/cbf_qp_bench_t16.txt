@@ -1,0 +1,16 @@
+# git_sha: b16235a (tag ijcas-r1-fullrun-16, 미커밋 변경 없음)  host: sim-host.local (sim 호스트)  date: 2026-11-29
+# 실행: .venv/bin/python scripts/bench_cbf_qp.py — 측정 중 수집 뒤 남은 영속 시뮬레이션 셸이 돌고 있었다(부하 평균 약 5.5). worst 값은 그 영향을 받는다.
+host: sim-host.local / arm64 / python 3.9.6
+iterations: 100,000 per case (warmup 2,000)
+
+cbf_qp_velocity_modulated (B2 — paper 보고 대상):
+  inactive     median    3.96 µs   p95    4.08 µs   worst   219.29 µs
+  active       median    6.29 µs   p95    6.54 µs   worst   211.46 µs
+  active+sat   median    6.79 µs   p95    7.00 µs   worst   313.17 µs
+
+cbf_qp_velocity_static (B1 계열, 참고):
+  inactive     median    3.87 µs   p95    4.00 µs   worst   273.63 µs
+  active       median    6.50 µs   p95    6.67 µs   worst   147.38 µs
+  active+sat   median    6.83 µs   p95    7.04 µs   worst   252.88 µs
+
+[paper 문장용 — B2 worst branch] median 6.8 µs, p95 7.0 µs, worst 313.2 µs = 설계 주기 50 ms의 0.0136% (median 기준)

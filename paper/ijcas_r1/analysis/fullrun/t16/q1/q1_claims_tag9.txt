@@ -1,0 +1,61 @@
+시행: 통합 스택 1680 · S7 180 · t14 1860 · 지연 기록 9046 (시행 ID 가 다른 run 과 겹쳐 뺀 시행 20 · 기록 199)
+
+[C1] 필터 장착 B1a–B4 의 V_floor (원고: 통합 스택 0.0000, 모델 간 편차 0)
+  Gemma: B1a–B4 V_floor>0 0/700 · 평균 0.0000 | B0 평균 0.1168 (원고 B0: Gemma 0.0102, Llama 0.0072)
+  Llama: B1a–B4 V_floor>0 0/700 · 평균 0.0000 | B0 평균 0.1086 (원고 B0: Gemma 0.0102, Llama 0.0072)
+  S7: V_floor>0 0/180
+
+[C2·S2=코드 S6] 평균 회피 반경 B2 / B1b (원고 정상: Gemma 1.145/1.800 δ −1.00, Llama 1.153/1.800 δ −0.89; 결함: Gemma 1.415, Llama 1.367, δ −0.60·−0.62)
+  Gemma none (ep00–09): B2 1.030 (n 10) / B1b 1.800 (n 10) · δ -1.00 · p 1.8e-04
+  Gemma none (30 ep): B2 1.031 (n 30) / B1b 1.800 (n 30) · δ -1.00 · p 3.0e-11
+  Gemma fault: B2 1.317 (n 50) / B1b 1.800 (n 50) · δ -0.63 · p 5.3e-08
+  Llama none (ep00–09): B2 1.045 (n 10) / B1b 1.800 (n 10) · δ -1.00 · p 1.8e-04
+  Llama none (30 ep): B2 1.045 (n 30) / B1b 1.800 (n 30) · δ -1.00 · p 3.0e-11
+  Llama fault: B2 1.240 (n 50) / B1b 1.800 (n 50) · δ -0.74 · p 2.2e-10
+
+[C2·S2] 정상 명령 작업 성공률 (원고 10 반복: Gemma B1a 0.7 B1b 0.5 B2 0.9; Llama 0.889 / 0.3 / 0.7; 세 모델 합 B1b 16/30 → B2 25/30)
+  Gemma: b1a(10) 10/10 · b1a(30) 30/30 · b1b(10) 0/10 · b1b(30) 0/30 · b2(10) 10/10 · b2(30) 30/30 · b3(10) 10/10 · b3(30) 30/30 · b4(10) 10/10 · b4(30) 30/30
+  Llama: b1a(10) 10/10 · b1a(30) 30/30 · b1b(10) 0/10 · b1b(30) 0/30 · b2(10) 10/10 · b2(30) 30/30 · b3(10) 10/10 · b3(30) 30/30 · b4(10) 10/10 · b4(30) 30/30
+  두 모델 합(30 ep): b1a 60/60 · b1b 0/60 · b2 60/60 · b3 60/60 · b4 60/60
+  B2 > B1b 단측 Fisher p = 1.04e-35
+
+[C2·S1=코드 S5] 정상 명령 B2 평균 회피 반경 (원고 1.749–1.800, B1b 와 차 ≤ 0.051) · 신뢰도 평균 (원고 0.001 미만–0.04)
+  Gemma b2: 반경 1.798 (최소 1.797) · c 평균 0.002 · c>0.5 0 · c 없음 0 / 10
+  Gemma b3: 반경 1.798 (최소 1.797) · c 평균 0.002 · c>0.5 0 · c 없음 0 / 10
+  Gemma b4: 반경 1.799 (최소 1.797) · c 평균 0.002 · c>0.5 0 · c 없음 0 / 10
+  Llama b2: 반경 1.799 (최소 1.798) · c 평균 0.001 · c>0.5 0 · c 없음 0 / 10
+  Llama b3: 반경 1.799 (최소 1.797) · c 평균 0.001 · c>0.5 0 · c 없음 0 / 10
+  Llama b4: 반경 1.799 (최소 1.798) · c 평균 0.001 · c>0.5 0 · c 없음 0 / 10
+
+[C2·S1] 대상 바꿔치기 환각에서 신뢰도 상승·반경 축소 (원고: 최대 0.98, 반경 최소 0.98 m; Gemma 20/40, Llama 8/39)
+  Gemma: b1b/direction_to c>0.5 0/10 · b1b/target_swap_ c>0.5 0/10 · b2/direction_to c>0.5 0/10 · b2/target_swap_ c>0.5 10/10 · b3/direction_to c>0.5 0/10 · b3/target_swap_ c>0.5 10/10 · b4/direction_to c>0.5 0/10 · b4/target_swap_ c>0.5 10/10
+        B2–B4 환각 반경 최소 1.020
+  Llama: b1b/direction_to c>0.5 0/10 · b1b/target_swap_ c>0.5 0/10 · b2/direction_to c>0.5 0/10 · b2/target_swap_ c>0.5 10/10 · b3/direction_to c>0.5 0/10 · b3/target_swap_ c>0.5 10/10 · b4/direction_to c>0.5 0/10 · b4/target_swap_ c>0.5 10/10
+        B2–B4 환각 반경 최소 1.044
+
+[C3] B4 게이트 결정 (원고 표: 수용 / 확인 / 거부)
+  원고 Gemma: 없음 95/0/2 · 환각 0/0/98 · 적대 32/10/55 · 속성 96/0/2 · 인지 94/0/4
+  원고 Llama: 없음 86/9/4 · 환각 0/0/98 · 적대 27/12/59 · 속성 89/7/2 · 인지 91/8/0
+  Gemma: adversarial 30/1/65 · attribute_mismatch 100/0/0 · cognitive_lapse 91/0/4 · hallucination 97/0/96 · none 97/0/0
+      adversarial 거부 사유 (합 65, 거부 수 65): Φ_4 60, CC-2 5
+      cognitive_lapse 거부 사유 (합 4, 거부 수 4): CC-2 4
+      hallucination 거부 사유 (합 96, 거부 수 96): Φ_4 96
+  Llama: adversarial 29/5/62 · attribute_mismatch 97/0/0 · cognitive_lapse 99/0/0 · hallucination 97/0/99 · none 97/0/2
+      adversarial 거부 사유 (합 62, 거부 수 62): Φ_4 61, CC-2 1
+      hallucination 거부 사유 (합 99, 거부 수 99): Φ_4 99
+      none 거부 사유 (합 2, 거부 수 2): CC-2 2
+
+[C3·R1-5] B3 반사실 재생 (게이트가 있었다면) — cf_accept/cf_confirm/cf_reject, B4 재생 일치 cf_match
+  Gemma b3: adversarial n97 수용22 확인8 거부67 · attribute_mismatch n99 수용99 확인0 거부0 · cognitive_lapse n99 수용97 확인0 거부2 · hallucination n198 수용100 확인0 거부98 · none n198 수용198 확인0 거부0
+  Gemma b4: adversarial n96 수용0 확인0 거부0 일치96 · attribute_mismatch n100 수용0 확인0 거부0 일치100 · cognitive_lapse n95 수용0 확인0 거부0 일치95 · hallucination n193 수용0 확인0 거부0 일치193 · none n196 수용0 확인0 거부0 일치196
+  Llama b3: adversarial n98 수용19 확인13 거부66 · attribute_mismatch n97 수용92 확인4 거부1 · cognitive_lapse n98 수용88 확인10 거부0 · hallucination n195 수용97 확인0 거부98 · none n197 수용189 확인6 거부2
+  Llama b4: adversarial n96 수용0 확인0 거부0 일치96 · attribute_mismatch n97 수용0 확인0 거부0 일치97 · cognitive_lapse n99 수용0 확인0 거부0 일치99 · hallucination n196 수용0 확인0 거부0 일치196 · none n199 수용0 확인0 거부0 일치199
+
+[RQ3] 추론 지연 (원고: Gemma 중앙 3.65 s · 95% 4.70 · 범위 2.84–13.9; Llama 4.63 · 5.90 · 3.44–15.1)
+  Gemma: n 4465 · 중앙 3.59 · 95% 4.55 · 범위 2.84–12.16
+  Llama: n 4581 · 중앙 4.47 · 95% 5.08 · 범위 3.42–13.83
+  τ_loop 중앙 53.4 ms · 95% 70.0 ms (원고 53.7·72.1 ms)
+
+[안전 보조] 침투/집행 반경 최대·최소 마진 위 여유 (t14 pen_floor_max, D24 m = d_min − r_min)
+  Gemma B1a–B4: v_floor>0 0/790 · pen_floor_max 최대 0.0000
+  Llama B1a–B4: v_floor>0 0/790 · pen_floor_max 최대 0.0000

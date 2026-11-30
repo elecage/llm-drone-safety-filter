@@ -1,0 +1,10 @@
+  adr0051_d31_ua/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_d31_fs/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_d31_ua/gemma-4-e4b: 200 trial
+  adr0051_d31_fs/gemma-4-e4b: 220 trial
+  latency adr0051_d31_ua/gemma-4-e4b: 987 call
+  latency adr0051_d31_fs/gemma-4-e4b: 2073 call
+  adr0051_d31_ua/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_d31_fs/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  timing_flags 표시 0 행, 지표 계산 불가로 제외 0 행 (ADR-0051 D9)
+완료 — 420 trial → /out/d31/per_trial.csv · 2073 call → /out/d31/latency.csv

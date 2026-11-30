@@ -1,0 +1,46 @@
+  ijcas_r1_fullrun12/gpt-4o: 878 trial
+  adr0051_s7_t16/gpt-4o: 90 trial
+  adr0051_candidate_profiles_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_radius_maps_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_gate_events_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_detector_perturbation_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_user_disturbance_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_contention_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_c_oscillate_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_sensitivity_t16/gpt-4o: 디렉터리 없음 — 건너뜀
+  latency ijcas_r1_fullrun12/gpt-4o: 4546 call
+  latency adr0051_s7_t16/gpt-4o: 4988 call
+  ijcas_r1_fullrun12/gemma-4-e4b: 920 trial
+  adr0051_s7_t16/gemma-4-e4b: 90 trial
+  adr0051_candidate_profiles_t16/gemma-4-e4b: 180 trial
+  adr0051_radius_maps_t16/gemma-4-e4b: 110 trial
+  adr0051_gate_events_t16/gemma-4-e4b: 20 trial
+  adr0051_detector_perturbation_t16/gemma-4-e4b: 120 trial
+  adr0051_user_disturbance_t16/gemma-4-e4b: 180 trial
+  adr0051_contention_t16/gemma-4-e4b: 40 trial
+  adr0051_c_oscillate_t16/gemma-4-e4b: 20 trial
+  adr0051_sensitivity_t16/gemma-4-e4b: 640 trial
+  latency ijcas_r1_fullrun12/gemma-4-e4b: 4540 call
+  latency adr0051_s7_t16/gemma-4-e4b: 4985 call
+  latency adr0051_candidate_profiles_t16/gemma-4-e4b: 5874 call
+  latency adr0051_radius_maps_t16/gemma-4-e4b: 6420 call
+  latency adr0051_gate_events_t16/gemma-4-e4b: 6520 call
+  latency adr0051_detector_perturbation_t16/gemma-4-e4b: 7104 call
+  latency adr0051_user_disturbance_t16/gemma-4-e4b: 7985 call
+  latency adr0051_contention_t16/gemma-4-e4b: 8183 call
+  latency adr0051_c_oscillate_t16/gemma-4-e4b: 8283 call
+  latency adr0051_sensitivity_t16/gemma-4-e4b: 11440 call
+  ijcas_r1_fullrun12/llama-3.2-11b-vision: 920 trial
+  adr0051_s7_t16/llama-3.2-11b-vision: 90 trial
+  adr0051_candidate_profiles_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_radius_maps_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_gate_events_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_detector_perturbation_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_user_disturbance_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_contention_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_c_oscillate_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  adr0051_sensitivity_t16/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  latency ijcas_r1_fullrun12/llama-3.2-11b-vision: 4532 call
+  latency adr0051_s7_t16/llama-3.2-11b-vision: 4974 call
+  timing_flags 표시 0 행, 지표 계산 불가로 제외 0 행 (ADR-0051 D9)
+완료 — 4298 trial → /out/per_trial.csv · 21402 call → /out/latency.csv

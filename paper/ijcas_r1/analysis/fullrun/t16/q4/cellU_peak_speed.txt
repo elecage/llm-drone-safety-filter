@@ -1,0 +1,8 @@
+gamma2 vmax 0.50 t_pk med 7.3 c_at_pk med 0.24 margin_at_pk med 0.21 start margin med 0.017 t(c=1) med 9.0
+gamma8 vmax 0.50 t_pk med 6.6 c_at_pk med 0.00 margin_at_pk med 0.02 start margin med 0.011 t(c=1) med 8.9
+nominal vmax 0.50 t_pk med 7.1 c_at_pk med 0.10 margin_at_pk med 0.13 start margin med 0.011 t(c=1) med 8.9
+rmax1.5 vmax 0.50 t_pk med 4.7 c_at_pk med 0.00 margin_at_pk med 0.15 start margin med 0.366 t(c=1) med 8.4
+rmin0.6 vmax 0.50 t_pk med 7.3 c_at_pk med 0.11 margin_at_pk med 0.17 start margin med 0.013 t(c=1) med 9.6
+rmin1.2 vmax 0.50 t_pk med 7.0 c_at_pk med 0.14 margin_at_pk med 0.07 start margin med 0.012 t(c=1) med 8.3
+umax0.3 vmax 0.30 t_pk med 6.7 c_at_pk med 0.00 margin_at_pk med 0.02 start margin med 0.011 t(c=1) med 10.5
+umax0.8 vmax 0.62 t_pk med 6.8 c_at_pk med 0.07 margin_at_pk med 0.07 start margin med 0.013 t(c=1) med 8.2

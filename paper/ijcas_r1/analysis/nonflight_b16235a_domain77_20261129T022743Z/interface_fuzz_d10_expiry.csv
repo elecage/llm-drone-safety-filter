@@ -1,0 +1,3 @@
+# provenance: eval_faults.fuzz_driver_node run_expiry_test (ADR-0051 D10·D16)
+category,n_early,early_slope_in_effect,n_late,late_expired,ok
+D10-expiry,2,0,18,0,0

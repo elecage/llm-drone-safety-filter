@@ -1,0 +1,14 @@
+# git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af  git_dirty: true  date_utc: 2026-11-29T02:20:18Z  host: sim-host.local
+host: sim-host.local / arm64 / python 3.9.6
+iterations: 100,000 per case (warmup 2,000)
+
+  accept         median    3.08  p95    3.17  p99    3.63  p99.9     7.67  max    75.58 µs
+  reject CC-1    median    2.00  p95    2.08  p99    2.37  p99.9     5.83  max    79.12 µs
+  reject CC-2    median    2.33  p95    2.46  p99    2.79  p99.9     5.50  max   158.17 µs
+  reject Φ4      median    2.50  p95    2.58  p99    2.96  p99.9     5.50  max   102.88 µs
+  reject Φ5      median    2.88  p95    2.96  p99    3.25  p99.9     5.54  max   123.33 µs
+  confirm Φ10    median    3.04  p95    3.17  p99    3.58  p99.9     6.87  max   117.33 µs
+  confirm mid-c  median    3.54  p95    3.67  p99    4.08  p99.9     8.50  max   130.21 µs
+
+[paper 문장용 — 분기별 최댓값] median 3.5 µs, p95 3.7 µs, p99 4.1 µs, p99.9 8.5 µs, max 158.2 µs (게이트 결정 함수 + 세션 상태 사상·전이, 파싱 제외)
+  ※ max 는 단일 표본(운영체제 스케줄링 등)에 좌우되어 실행마다 크게 달라진다 — 꼬리 지연은 p99·p99.9 로 보고하고 max 는 함께 적는다(Codex 리뷰 #534).

@@ -1,0 +1,5 @@
+  adr0051_d31_ua: δ=0.0 β=0.1667 (manifest-ratio)
+  adr0051_d31_fs: δ=0.0 β=0.1667 (manifest-ratio)
+  adr0051_d31_ua/gemma-4-e4b: 200 시행 (δ=0.0, β=0.1667, h0=0.15)
+  adr0051_d31_fs/gemma-4-e4b: 220 시행 (δ=0.0, β=0.1667, h0=0.15)
+완료 — 420 시행 → /out/d31/t14_trials.csv

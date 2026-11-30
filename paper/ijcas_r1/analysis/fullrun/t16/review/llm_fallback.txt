@@ -1,0 +1,10 @@
+results/runs/ijcas_r1_fullrun12: 시행 1840 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {('b4', 'jsonl>bag'): 85, ('b0', 'jsonl>bag'): 1, ('b1a', 'jsonl>bag'): 1, ('b3', 'jsonl>bag'): 1}
+results/runs/adr0051_s7_t16: 시행 180 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_candidate_profiles_t16: 시행 180 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_radius_maps_t16: 시행 110 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_gate_events_t16: 시행 20 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {('b4', 'jsonl>bag'): 20}
+results/runs/adr0051_detector_perturbation_t16: 시행 120 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_user_disturbance_t16: 시행 180 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_contention_t16: 시행 40 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_c_oscillate_t16: 시행 20 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}
+results/runs/adr0051_sensitivity_t16: 시행 640 · bag 없음 0 · 대체 메시지 0 {} · 기록 수 불일치 {}

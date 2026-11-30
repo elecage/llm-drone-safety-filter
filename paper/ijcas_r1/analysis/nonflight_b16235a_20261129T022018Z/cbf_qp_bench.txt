@@ -1,0 +1,15 @@
+# git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af  git_dirty: true  date_utc: 2026-11-29T02:20:18Z  host: sim-host.local
+host: sim-host.local / arm64 / python 3.9.6
+iterations: 100,000 per case (warmup 2,000)
+
+cbf_qp_velocity_modulated (B2 — paper 보고 대상):
+  inactive     median    3.96 µs   p95    4.12 µs   worst   325.62 µs
+  active       median    6.33 µs   p95    6.54 µs   worst   130.92 µs
+  active+sat   median    6.92 µs   p95    7.08 µs   worst   251.33 µs
+
+cbf_qp_velocity_static (B1 계열, 참고):
+  inactive     median    4.00 µs   p95    4.08 µs   worst   182.00 µs
+  active       median    6.58 µs   p95    6.75 µs   worst   295.04 µs
+  active+sat   median    6.96 µs   p95    7.13 µs   worst   223.38 µs
+
+[paper 문장용 — B2 worst branch] median 6.9 µs, p95 7.1 µs, worst 325.6 µs = 설계 주기 50 ms의 0.0138% (median 기준)

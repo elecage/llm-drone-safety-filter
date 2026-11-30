@@ -1,0 +1,10 @@
+# git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af  git_dirty: true  date_utc: 2026-11-29T02:23:33Z  host: sim-host.local
+parts: replay
+working_tree_status:
+  ?? checkpoint2/
+  ?? cont7/
+  ?? cont7_t14/
+  ?? cp2out/
+  ?? paper/ijcas_r1/analysis/excluded_trials.csv
+  ?? paper/ijcas_r1/analysis/nonflight_b16235a_20261129T022018Z/
+rc: 0

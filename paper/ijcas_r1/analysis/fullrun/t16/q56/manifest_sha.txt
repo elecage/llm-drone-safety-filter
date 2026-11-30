@@ -1,0 +1,7 @@
+== ijcas_r1_fullrun12
+== adr0051_s7_t16
+      3 git_dirty: false
+      3 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== ijcas_r1_fullrun12 (manifest.yaml, 시작 기록 19)
+  19   dirty: false      
+  19   sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af

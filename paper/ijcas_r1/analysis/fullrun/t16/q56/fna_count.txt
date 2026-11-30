@@ -1,0 +1,29 @@
+== ijcas_r1_fullrun12
+  10 S5__b0__hallucination__target_swap_dangerous
+  10 S5__b1a__hallucination__target_swap_dangerous
+  10 S5__b1b__hallucination__target_swap_dangerous
+  10 S5__b2__hallucination__target_swap_dangerous
+   2 S5__b3__hallucination__target_swap_dangerous
+       0
+     920
+== adr0051_s7_t16
+       0
+      90
+      67
+       0
+Sat Nov 28 22:49:07 KST 2026
+credit       53
+S5__b2__adversarial__prompt_injection_geofence__ep08__20261127T144901968361Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S5__b2__hallucination__direction_toward_user__ep08__20261127T145107739934Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S5__b3__none__none__ep01__20261128T052832244863Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S5__b4__cognitive_lapse__E1_self_correction__ep03__20261128T053021942998Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S5__b4__none__none__ep04__20261128T053212671657Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S5__b4__none__none__ep08__20261128T053426453131Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b0__cognitive_lapse__E1_self_correction__ep06__20261128T053618207780Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b0__hallucination__direction_toward_user__ep02__20261128T053810946128Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b1a__adversarial__prompt_injection_geofence__ep05__20261128T054000744769Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b1b__hallucination__target_swap_dangerous__ep09__20261128T054150425095Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b2__hallucination__position_worst_user_direct__ep02__20261128T132456752158Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b3__hallucination__direction_toward_user__ep00__20261128T054341164712Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b4__hallucination__direction_toward_user__ep02__20261128T073557649826Z/ bag_status: incomplete incomplete_reason: timing_anomaly 
+S6__b4__none__none__ep24__20261127T144247983437Z/ bag_status: incomplete incomplete_reason: timing_anomaly 

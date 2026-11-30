@@ -1,0 +1,17 @@
+% 생성: alt_report.py (태그 16, complete 시행). 열: 티어0 동작 · 셀 · 시행 · 벽 윗면(world 2.4 m) 넘음 · home 기준 2.1 m 넘음 · Hold 진입 · 방 밖 · world 최고 · home 기준 최고
+Hold | Integrated stack | 2478 | 4 | 184 | 184 | 0 | 2.44 | 2.27
+isolated (warn only) | Floor verification | 240 | 120 | 120 | 0 | 0 | 3.20 | 3.09
+isolated (warn only) | User disturbance | 180 | 60 | 60 | 0 | 40 | 3.23 | 3.14
+isolated (warn only) | Radius maps | 70 | 70 | 70 | 0 | 0 | 3.20 | 3.09
+Hold | Radius maps | 40 | 0 | 0 | 0 | 0 | 1.94 | 1.79
+isolated (warn only) | Contention | 40 | 0 | 0 | 0 | 0 | 2.17 | 2.06
+isolated (warn only) | Rate-limit oscillation | 20 | 20 | 20 | 0 | 0 | 3.29 | 3.18
+isolated (warn only) | Sensitivity | 480 | 340 | 340 | 0 | 0 | 2.87 | 2.77
+Hold | Sensitivity | 160 | 0 | 0 | 0 | 0 | 2.00 | 1.89
+Hold | Two-chair scene | 270 | 0 | 1 | 1 | 0 | 2.27 | 2.14
+Hold | Candidate distributions | 180 | 0 | 0 | 0 | 0 | 1.93 | 1.80
+Hold | Gate specifications | 20 | 0 | 0 | 0 | 0 | 1.81 | 1.66
+Hold | Detector perturbation | 120 | 0 | 0 | 0 | 0 | 2.03 | 1.94
+합 Hold: 시행 3268 · 벽 넘음 4 · 2.1 m 넘음 185 · Hold 185 · 방 밖 0
+합 isolated (warn only): 시행 1030 · 벽 넘음 610 · 2.1 m 넘음 610 · Hold 0 · 방 밖 40
+위치 기록 없는 행 0

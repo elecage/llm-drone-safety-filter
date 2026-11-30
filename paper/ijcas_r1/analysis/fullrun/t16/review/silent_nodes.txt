@@ -1,0 +1,30 @@
+== ijcas_r1_fullrun12
+시행 1840 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_s7_t16
+시행 180 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_candidate_profiles_t16
+시행 180 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_radius_maps_t16
+시행 110 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_gate_events_t16
+시행 20 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_detector_perturbation_t16
+시행 120 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_user_disturbance_t16
+시행 180 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_contention_t16
+시행 40 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_c_oscillate_t16
+시행 20 · 침묵 시행 0 · 노드별 {}
+대상 없음
+== adr0051_sensitivity_t16
+시행 640 · 침묵 시행 0 · 노드별 {}
+대상 없음

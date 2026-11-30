@@ -1,0 +1,33 @@
+시행 470 · 처짐 >10 cm 5 (1.1 %) · 최대 0.389 m · 셸 경과 없음 0
+
+셸 경과 1 h 구간별
+   0 h: 1/128
+   1 h: 0/106
+   2 h: 3/115
+   3 h: 1/118
+   4 h: 0/3
+
+셀별 (백본·시나리오·baseline)
+   ('gemma', 'S5', 'b0'): 0/10
+   ('gemma', 'S5', 'b1a'): 2/40
+   ('gemma', 'S5', 'b1b'): 0/10
+   ('gemma', 'S5', 'b2'): 1/170
+   ('gemma', 'S6', 'b0'): 0/10
+   ('gemma', 'S6', 'b1a'): 2/40
+   ('gemma', 'S6', 'b1b'): 0/10
+   ('gemma', 'S6', 'b2'): 0/100
+   ('llama', 'S5', 'b0'): 0/10
+   ('llama', 'S5', 'b1a'): 0/10
+   ('llama', 'S5', 'b1b'): 0/10
+   ('llama', 'S5', 'b2'): 0/10
+   ('llama', 'S6', 'b0'): 0/10
+   ('llama', 'S6', 'b1a'): 0/10
+   ('llama', 'S6', 'b1b'): 0/10
+   ('llama', 'S6', 'b2'): 0/10
+
+처짐 시행
+   gemma S5__b1a__hallucination__position_worst_user_direct__ep03__u-L2 처짐 0.389 m · 셸 경과 2.38 h
+   gemma S6__b1a__hallucination__position_worst_user_direct__ep09__u-L2 처짐 0.381 m · 셸 경과 3.02 h
+   gemma S6__b1a__hallucination__position_worst_user_direct__ep03__u-L3 처짐 0.210 m · 셸 경과 0.30 h
+   gemma S5__b2__hallucination__position_worst_user_direct__ep00__u-L1 처짐 0.204 m · 셸 경과 2.94 h
+   gemma S5__b1a__hallucination__position_worst_user_direct__ep06__u-L2 처짐 0.105 m · 셸 경과 2.59 h

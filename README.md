@@ -1,21 +1,38 @@
 # llm-drone-safety-filter
 
 Reference implementation for the paper **"A Confidence-Modulated Safety-Filter
-Architecture for Reliable LLM-in-the-Loop Drone Control"** (H.-m. Shim and
-S. T. Woo).
+Architecture for LLM-in-the-Loop Drone Control: Safety Analysis and Simulation
+Evaluation"** (H.-m. Shim and S. T. Woo).
 
 The system pilots an assistive drone for users with quadriplegia: a large
 language model (LLM) interprets voice intent in a slow semantic layer, while a
-deterministic real-time **safety layer** beneath it guarantees physical safety
-regardless of what the LLM outputs. The safety layer adjusts the radius of a
-user avoidance region by the *intent-interpretation confidence*, monotonically
-non-increasing in the confidence and never below a deterministically fixed
-minimum margin (the **monotonicity-floor invariant**), so that the LLM's
-influence can only increase conservatism.
+deterministic real-time **safety layer** beneath it enforces a minimum safety
+margin that the LLM's output cannot lower. The safety layer adjusts the radius
+of a user avoidance region by the *intent-interpretation confidence*,
+monotonically non-increasing in the confidence and never below a
+deterministically fixed minimum margin (the **monotonicity-floor invariant**),
+so that the LLM's influence can only increase conservatism. Keeping the vehicle
+outside that margin additionally requires bounded velocity-tracking and
+state-estimation errors, which the paper states as conditions and checks in
+simulation.
 
-This repository contains the code needed to reproduce the simulation study. It
-is a code-availability companion; internal design records, the manuscript, and
-figures live in a separate private repository.
+This repository contains the code needed to reproduce the simulation study, the
+trial-level data of every reported trial, and the scripts that compute the
+reported statistics. It is a code-availability companion; internal design
+records and the manuscript live in a separate private repository.
+
+## Releases
+
+| Tag | Contents |
+|---|---|
+| `v1.0-ijcas-submission` | Code and data of the submitted manuscript |
+| `r1-main-collection` | Code of the main data collection of the revised manuscript |
+| `r1-supplementary-gate` | Code of the supplementary cells with the revised verification gate (confirmation questions exempt from the confidence floor), intermediate fixed margins, and braking-buffer ratios |
+| `r1-supplementary-truth` | Code of the supplementary cells that record the simulator's ground-truth drone pose and test approach speeds and low false-candidate rates |
+
+Each later revision tag adds the changes named in its row to the previous one.
+The branch head adds the analysis scripts and trial-level data (see
+`data/README.md`).
 
 ## Architecture
 
@@ -44,7 +61,8 @@ the safety layer.
 | `eval/` | Evaluation harness: baselines, fault injection, metrics, runner |
 | `scripts/` | Install and run scripts (native macOS SITL, STT/TTS, experiment grid) |
 | `docker/` | `linux/arm64` container for the ROS 2 + Gazebo stack |
-| `data/` | Aggregated trial-level data underlying the figures and tables |
+| `data/` | Index of the trial-level data (`data/README.md`) and the data of the submitted manuscript |
+| `paper/` | Analysis scripts and trial-level data of the revised manuscript (no manuscript text) |
 
 > **Note on assets.** Gazebo world models (human avatars, drone airframe, mug,
 > wheelchair) are third-party assets and are **not** redistributed here. Obtain
@@ -118,7 +136,8 @@ If you use this code, please cite the paper:
 ```bibtex
 @article{shim_confidence_modulated,
   title   = {A Confidence-Modulated Safety-Filter Architecture for
-             Reliable LLM-in-the-Loop Drone Control},
+             LLM-in-the-Loop Drone Control: Safety Analysis and
+             Simulation Evaluation},
   author  = {Shim, Hyeon-min and Woo, Seong Tak},
   note    = {Code: https://github.com/elecage/llm-drone-safety-filter}
 }

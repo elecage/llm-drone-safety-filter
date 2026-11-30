@@ -1,0 +1,28 @@
+== ijcas_r1_fullrun12
+== adr0051_s7_t16
+      2 git_dirty: false
+      2 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_candidate_profiles_t16
+      6 git_dirty: false
+      6 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_radius_maps_t16
+      3 git_dirty: false
+      3 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_gate_events_t16
+      1 git_dirty: false
+      1 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_detector_perturbation_t16
+      4 git_dirty: false
+      4 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_user_disturbance_t16
+      3 git_dirty: false
+      3 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_contention_t16
+      1 git_dirty: false
+      1 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_c_oscillate_t16
+      1 git_dirty: false
+      1 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af
+== adr0051_sensitivity_t16
+     11 git_dirty: false
+     11 git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af

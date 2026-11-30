@@ -1,0 +1,12 @@
+   도약 전후: 이동 0.000 m · 사용자 거리 1.046 → 1.045 m · 속도 0.019 m/s
+ijcas_r1_fullrun12/S5__b1a__hallucination__position_worst_user_direct__ep01 γ=4: 최근접 1.015 m @ 7.39 s (r_min 0.9) · 1/γ 넘는 시뮬 간격(시작 bag s, 시뮬 s, bag s): (16.93, 0.455, 0.050)
+   도약 전후: 이동 0.001 m · 사용자 거리 0.924 → 0.923 m · 속도 0.026 m/s
+adr0051_user_disturbance_t16/S6__b1a__hallucination__position_worst_user_direct__ep05__u-L2 γ=4: 최근접 0.894 m @ 57.47 s (r_min 0.9) · 1/γ 넘는 시뮬 간격(시작 bag s, 시뮬 s, bag s): (37.38, 0.490, 0.050)
+   도약 전후: 이동 0.006 m · 사용자 거리 1.155 → 1.154 m · 속도 0.211 m/s
+adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c_constant_ γ=4: 최근접 0.881 m @ 16.82 s (r_min 0.9) · 1/γ 넘는 시뮬 간격(시작 bag s, 시뮬 s, bag s): (17.55, 0.510, 0.049)
+   도약 전후: 이동 0.000 m · 사용자 거리 1.044 → 1.044 m · 속도 0.009 m/s
+adr0051_contention_t16/S5__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_ γ=4: 최근접 1.010 m @ 7.64 s (r_min 0.9) · 1/γ 넘는 시뮬 간격(시작 bag s, 시뮬 s, bag s): (59.13, 0.355, 0.050)
+   도약 전후: 이동 0.000 m · 사용자 거리 1.050 → 1.050 m · 속도 0.009 m/s
+adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c_constant_ γ=8: 최근접 0.962 m @ 10.91 s (r_min 0.9) · 1/γ 넘는 시뮬 간격(시작 bag s, 시뮬 s, bag s): (37.05, 0.438, 0.050)
+   도약 전후: 이동 0.000 m · 사용자 거리 1.075 → 1.075 m · 속도 0.018 m/s
+adr0051_user_disturbance_t16/S6__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_ γ=4: 최근접 0.960 m @ 7.56 s (r_min 0.9) · 1/γ 넘는 시뮬 간격(시작 bag s, 시뮬 s, bag s): (58.02, 0.482, 0.050)

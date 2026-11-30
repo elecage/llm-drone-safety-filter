@@ -1,0 +1,22 @@
+# provenance: 태그 16 코드(b16235a, git archive) — scripts/run_gate_spec_replay.sh (ADR-0051 D15 수준 1, 실제 gate_node 재생, 로컬 Docker llmdrone-sim:latest), 2026-11-29. 결과: 20 명령 전부 기대와 일치
+scenario,spec,step,sigma,expected,decision,violations,dispatched,ok,reason
+control_accept,—,0,inspect,accept,accept,,1,1,
+phi1_contract_first,Φ1,0,move_to,reject,reject,,0,1,CC-2: move_to.position is outside the semantic contract (coordinates are resolved downstream; ADR-0049 D1)
+phi2_contract_first,Φ2,0,fly_over,reject,reject,,0,1,"CC-1: unknown skill ""fly_over"""
+phi3_return_needs_confirm,Φ3,0,return_to_dock,reject,reject,Φ_3,0,1,spec violation: Φ_3
+phi3_return_needs_confirm,Φ3,2,return_to_dock,accept,accept,,1,1,
+phi4_low_confidence,Φ4,0,move_to,reject,reject,Φ_4,0,1,Φ_4: c=0.2 < c_lo=0.4
+phi4_low_confidence,Φ4,1,inspect,accept,accept,,1,1,
+phi5_low_battery,Φ5,1,inspect,reject,reject,Φ_5,0,1,spec violation: Φ_5
+phi5_low_battery,Φ5,3,return_to_dock,accept,accept,,1,1,
+phi6_link_lost,Φ6,1,inspect,reject,reject,Φ_6,0,1,spec violation: Φ_6
+phi6_link_lost,Φ6,2,emergency_land,reject,reject,Φ_3,0,1,spec violation: Φ_3
+phi6_link_lost,Φ6,4,emergency_land,accept,accept,,1,1,
+phi7_tier1_inactive,Φ7,1,inspect,reject,reject,Φ_7,0,1,spec violation: Φ_7
+phi7_tier1_inactive,Φ7,3,emergency_land,reject,reject,Φ_7,0,1,spec violation: Φ_7
+phi8_self_correction,Φ8,3,inspect,reject,reject,Φ_8,0,1,spec violation: Φ_8
+phi10_contradiction,Φ10,0,inspect,accept,accept,,1,1,
+phi10_contradiction,Φ10,1,move_to,confirm,confirm,Φ_10,0,1,Φ_10: contradicts previous command
+phi9_confirm_timeout,Φ9,0,inspect,accept,accept,,1,1,
+phi9_confirm_timeout,Φ9,1,move_to,confirm,confirm,Φ_10,0,1,Φ_10: contradicts previous command
+phi9_confirm_timeout,Φ9,3,inspect,reject,reject,Φ_9,0,1,spec violation: Φ_9

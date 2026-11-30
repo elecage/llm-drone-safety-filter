@@ -1,0 +1,24 @@
+시행 360 · 처짐 >10 cm 9 (2.5 %) · 최대 0.467 m · 셸 경과 없음 0
+
+셸 경과 1 h 구간별
+   0 h: 3/86
+   1 h: 2/85
+   2 h: 2/95
+   3 h: 2/92
+   4 h: 0/2
+
+셀별 (백본·시나리오·baseline)
+   ('gemma', 'S6', 'b1a'): 0/60
+   ('gemma', 'S6', 'b2'): 4/220
+   ('gemma', 'S6', 'b4'): 5/80
+
+처짐 시행
+   gemma S6__b2__none__none__ep25__k-miss-p30 처짐 0.467 m · 셸 경과 0.05 h
+   gemma S6__b4__none__none__ep29__k-miss-p30 처짐 0.407 m · 셸 경과 2.39 h
+   gemma S6__b4__none__none__ep18__k-false-q30 처짐 0.380 m · 셸 경과 1.73 h
+   gemma S6__b2__none__none__ep22__k-K3-s30 처짐 0.292 m · 셸 경과 1.24 h
+   gemma S6__b2__none__none__ep20__k-miss-p30 처짐 0.203 m · 셸 경과 3.69 h
+   gemma S6__b4__none__none__ep04__g-phi6 처짐 0.175 m · 셸 경과 2.28 h
+   gemma S6__b2__none__none__ep11__k-miss-p30 처짐 0.161 m · 셸 경과 3.12 h
+   gemma S6__b4__none__none__ep00__k-miss-p30 처짐 0.154 m · 셸 경과 0.37 h
+   gemma S6__b4__none__none__ep10__k-miss-p30 처짐 0.137 m · 셸 경과 0.98 h

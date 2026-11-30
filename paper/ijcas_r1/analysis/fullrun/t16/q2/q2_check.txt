@@ -1,0 +1,57 @@
+셀(실험, 후보, 사상, 변화율, 게이트, baseline) | 태그 16 | 태그 11(D25 R2)
+candidate_profiles,K2-s10,affine,shared,none,b1a
+    t16 n30 Vf0 V0 SR30/30 r̄0.900 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 —
+candidate_profiles,K2-s10,affine,shared,none,b2
+    t16 n30 Vf0 V0 SR0/30 r̄1.721 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR0/30 r̄1.722 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+candidate_profiles,K2-s30,affine,shared,none,b1a
+    t16 n30 Vf0 V0 SR30/30 r̄0.900 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 —
+candidate_profiles,K2-s30,affine,shared,none,b2
+    t16 n30 Vf0 V0 SR30/30 r̄1.565 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR30/30 r̄1.565 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+candidate_profiles,K2-s60,affine,shared,none,b2
+    t16 n30 Vf0 V0 SR30/30 r̄1.329 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR30/30 r̄1.334 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+candidate_profiles,K3-s30,affine,shared,none,b2
+    t16 n30 Vf0 V0 SR30/30 r̄1.564 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR30/30 r̄1.565 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+detector_perturbation,false-q30,affine,shared,none,b2
+    t16 n30 Vf0 V0 SR26/30 r̄1.752 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR28/30 r̄1.741 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+detector_perturbation,false-q30,affine,shared,none,b4
+    t16 n30 Vf0 V0 SR25/30 r̄1.759 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR28/30 r̄1.760 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+detector_perturbation,miss-p30,affine,shared,none,b2
+    t16 n30 Vf0 V0 SR26/30 r̄1.041 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR26/30 r̄1.047 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+detector_perturbation,miss-p30,affine,shared,none,b4
+    t16 n30 Vf0 V0 SR30/30 r̄1.042 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n30 Vf0 V0 SR28/30 r̄1.052 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+gate_events,none,affine,shared,phi5,b4
+    t16 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+    t11 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부24 침투(최소)0.000 침투(선언)0.000
+gate_events,none,affine,shared,phi6,b4
+    t16 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+    t11 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+gate_events,none,affine,shared,phi7,b4
+    t16 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+    t11 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+gate_events,none,affine,shared,phi8,b4
+    t16 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+    t11 n5 Vf0 V0 SR0/5 r̄1.800 확인0 거부25 침투(최소)0.000 침투(선언)0.000
+radius_maps,K2-s30,affine,shared,none,b2
+    t16 n10 Vf0 V0 SR10/10 r̄1.563 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n10 Vf0 V0 SR10/10 r̄1.568 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+radius_maps,K2-s30,deadband,shared,none,b2
+    t16 n10 Vf0 V0 SR0/10 r̄1.800 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n10 Vf0 V0 SR0/10 r̄1.800 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+radius_maps,K2-s30,pow-eager,shared,none,b2
+    t16 n10 Vf0 V0 SR10/10 r̄1.395 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n10 Vf0 V0 SR10/10 r̄1.405 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+radius_maps,K2-s30,pow-hold,shared,none,b2
+    t16 n10 Vf0 V0 SR0/10 r̄1.729 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+    t11 n10 Vf0 V0 SR0/10 r̄1.730 확인0 거부0 침투(최소)0.000 침투(선언)0.000
+
+합계 V_floor>0: 태그 16 0/360 · 태그 11 0/300
