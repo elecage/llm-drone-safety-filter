@@ -1,0 +1,6 @@
+  adr0051_supp2_false_low/gpt-4o: 디렉터리 없음 — 건너뜀
+  adr0051_supp2_false_low/gemma-4-e4b: 60 trial
+  latency adr0051_supp2_false_low/gemma-4-e4b: 296 call
+  adr0051_supp2_false_low/llama-3.2-11b-vision: 디렉터리 없음 — 건너뜀
+  timing_flags 표시 0 행, 지표 계산 불가로 제외 0 행 (ADR-0051 D9)
+완료 — 60 trial → /out/falselow/per_trial.csv · 296 call → /out/falselow/latency.csv

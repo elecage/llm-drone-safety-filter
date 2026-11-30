@@ -19,3 +19,6 @@ models/
 # logs / results
 *.log
 results/
+
+# analysis results of the revised manuscript are deposited
+!paper/ijcas_r1/analysis/supp2/results/

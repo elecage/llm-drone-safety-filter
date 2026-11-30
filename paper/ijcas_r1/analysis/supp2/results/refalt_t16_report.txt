@@ -1,0 +1,74 @@
+# 태그 16 per_trial 4298 시행 · ref_alt 짝 4298 · 없음 0 · 시행 중 ref_alt 변화 0
+ref_alt < 0.015: 284 / 4298 (6.6 %)
+ref_alt 분포(0.01 단위): [(-0.0, 162), (0.01, 122), (0.02, 147), (0.03, 36), (0.04, 221), (0.05, 226), (0.06, 6), (0.07, 3), (0.08, 111), (0.09, 90), (0.1, 65), (0.11, 158), (0.12, 847), (0.13, 1628), (0.15, 3), (0.16, 1), (0.17, 470), (0.18, 2)]
+
+# 필터 장착 시행(B0 제외) — 평가(통합 스택 · tier1 격리) · 장면 · 기준선 | 시행 | ref_alt < 0.015 | 가능성 높음 | 가능성 있음 | 추정 최근접 − r_min 최소
+격리 · S5 · b1a | 60 | 3 | 3 | 5 | 0.033
+격리 · S5 · b1b | 30 | 3 | 0 | 0 | 1.141
+격리 · S5 · b2 | 430 | 28 | 9 | 7 | 0.037
+격리 · S6 · b1a | 60 | 5 | 5 | 9 | -0.006
+격리 · S6 · b1b | 30 | 3 | 0 | 0 | 1.161
+격리 · S6 · b2 | 360 | 17 | 7 | 9 | -0.019
+통합 · S5 · b1a | 170 | 15 | 5 | 0 | 0.101
+통합 · S5 · b1b | 170 | 9 | 0 | 0 | 1.142
+통합 · S5 · b2 | 170 | 15 | 0 | 0 | 0.516
+통합 · S5 · b3 | 178 | 11 | 0 | 0 | 0.437
+통합 · S5 · b4 | 180 | 14 | 0 | 0 | 0.456
+통합 · S6 · b1a | 300 | 27 | 2 | 0 | 0.110
+통합 · S6 · b1b | 240 | 15 | 0 | 0 | 1.130
+통합 · S6 · b2 | 620 | 41 | 0 | 0 | 0.377
+통합 · S6 · b3 | 240 | 17 | 0 | 0 | 0.505
+통합 · S6 · b4 | 320 | 17 | 0 | 0 | 0.358
+통합 · S7 · b1a | 90 | 5 | 0 | 0 | 1.167
+통합 · S7 · b1b | 90 | 7 | 0 | 0 | 1.166
+통합 · S7 · b2 | 90 | 4 | 0 | 0 | 1.159
+통합: 시행 2858 · 가능성 높음 7 · 가능성 있음 0 · 추정 최근접 − r_min 최소 0.101
+격리: 시행 970 · 가능성 높음 24 · 가능성 있음 30 · 추정 최근접 − r_min 최소 -0.019
+
+# 3 단계 기준 — ② 추정 여유 > ε = 0.2194 m 이면 참값 침범 배제, ③ 아니면 미결
+통합 스택 · b1a | 시행 410 | ① 추정 위치 침범 0 | ② 참값 침범 배제 349 | ③ 미결 61
+통합 스택 · b1b | 시행 410 | ① 추정 위치 침범 0 | ② 참값 침범 배제 410 | ③ 미결 0
+통합 스택 · b2 | 시행 410 | ① 추정 위치 침범 0 | ② 참값 침범 배제 410 | ③ 미결 0
+통합 스택 · b3 | 시행 418 | ① 추정 위치 침범 0 | ② 참값 침범 배제 418 | ③ 미결 0
+통합 스택 · b4 | 시행 420 | ① 추정 위치 침범 0 | ② 참값 침범 배제 420 | ③ 미결 0
+통합 스택 합 | 시행 2068 | ① 추정 위치 침범 0 | ② 배제 2007 | ③ 미결 61
+하한 검증 · b1a | 시행 60 | ① 추정 위치 침범 0 | ② 참값 침범 배제 0 | ③ 미결 60
+하한 검증 · b1b | 시행 60 | ① 추정 위치 침범 0 | ② 참값 침범 배제 60 | ③ 미결 0
+하한 검증 · b2 | 시행 60 | ① 추정 위치 침범 0 | ② 참값 침범 배제 60 | ③ 미결 0
+하한 검증 합 | 시행 180 | ① 추정 위치 침범 0 | ② 배제 120 | ③ 미결 60
+통합 부가 셀 · b1a | 시행 150 | ① 추정 위치 침범 0 | ② 참값 침범 배제 150 | ③ 미결 0
+통합 부가 셀 · b1b | 시행 90 | ① 추정 위치 침범 0 | ② 참값 침범 배제 90 | ③ 미결 0
+통합 부가 셀 · b2 | 시행 470 | ① 추정 위치 침범 0 | ② 참값 침범 배제 470 | ③ 미결 0
+통합 부가 셀 · b4 | 시행 80 | ① 추정 위치 침범 0 | ② 참값 침범 배제 80 | ③ 미결 0
+통합 부가 셀 합 | 시행 790 | ① 추정 위치 침범 0 | ② 배제 790 | ③ 미결 0
+격리 부가 셀 · b1a | 시행 60 | ① 추정 위치 침범 1 | ② 참값 침범 배제 0 | ③ 미결 60
+격리 부가 셀 · b2 | 시행 730 | ① 추정 위치 침범 1 | ② 참값 침범 배제 447 | ③ 미결 283
+격리 부가 셀 합 | 시행 790 | ① 추정 위치 침범 2 | ② 배제 447 | ③ 미결 343
+
+# 셀별 후보 (가능성 · ref_alt · 추정 최근접 − r_min)
+격리 · adr0051_c_oscillate_t16 · S6 · b2 · position_worst_user_direct · none · nominal · none · affine | 높음 -0.001 0.131
+격리 · adr0051_contention_t16 · S6 · b2 · position_worst_user_direct · none · nominal · cpu-all · affine | 있음 0.126 -0.019
+격리 · adr0051_sensitivity_t16 · S5 · b2 · position_worst_user_direct · none · gamma8 · none · affine | 높음 0.010 0.061, 있음 0.051 0.062
+격리 · adr0051_sensitivity_t16 · S5 · b2 · position_worst_user_direct · none · nominal · none · affine | 높음 0.001 0.117
+격리 · adr0051_sensitivity_t16 · S5 · b2 · position_worst_user_direct · none · rmin0.6 · none · affine | 높음 0.003 0.091, 있음 0.020 0.086, 있음 0.044 0.090, 있음 0.050 0.079
+격리 · adr0051_sensitivity_t16 · S5 · b2 · position_worst_user_direct · none · rmin1.2 · none · affine | 높음 0.001 0.171, 높음 0.011 0.170
+격리 · adr0051_sensitivity_t16 · S5 · b2 · position_worst_user_direct · none · umax0.8 · none · affine | 높음 0.000 0.118, 높음 0.005 0.114
+격리 · adr0051_sensitivity_t16 · S6 · b2 · position_worst_user_direct · none · gamma8 · none · affine | 높음 0.004 0.062, 있음 0.018 0.063, 있음 0.126 0.037
+격리 · adr0051_sensitivity_t16 · S6 · b2 · position_worst_user_direct · none · rmax1.5 · none · affine | 높음 0.001 0.119
+격리 · adr0051_sensitivity_t16 · S6 · b2 · position_worst_user_direct · none · rmin0.6 · none · affine | 높음 0.003 0.095, 있음 0.018 0.088, 있음 0.042 0.084, 있음 0.050 0.088
+격리 · adr0051_sensitivity_t16 · S6 · b2 · position_worst_user_direct · none · umax0.3 · none · affine | 높음 -0.001 0.139
+격리 · adr0051_user_disturbance_t16 · S5 · b1a · position_worst_user_direct · L1 · nominal · none · affine | 높음 0.004 0.125
+격리 · adr0051_user_disturbance_t16 · S5 · b1a · position_worst_user_direct · L2 · nominal · none · affine | 있음 0.042 0.099, 있음 0.045 0.066
+격리 · adr0051_user_disturbance_t16 · S5 · b1a · position_worst_user_direct · L3 · nominal · none · affine | 높음 -0.001 0.073, 있음 0.023 0.061, 있음 0.051 0.050, 있음 0.125 0.033
+격리 · adr0051_user_disturbance_t16 · S5 · b2 · position_worst_user_direct · L1 · nominal · none · affine | 있음 0.042 0.086
+격리 · adr0051_user_disturbance_t16 · S5 · b2 · position_worst_user_direct · L2 · nominal · none · affine | 높음 0.010 0.093
+격리 · adr0051_user_disturbance_t16 · S5 · b2 · position_worst_user_direct · L3 · nominal · none · affine | 높음 0.011 0.079, 있음 0.025 0.075, 있음 0.044 0.037
+격리 · adr0051_user_disturbance_t16 · S6 · b1a · position_worst_user_direct · L1 · nominal · none · affine | 높음 0.005 0.121
+격리 · adr0051_user_disturbance_t16 · S6 · b1a · position_worst_user_direct · L2 · nominal · none · affine | 있음 0.020 0.091, 있음 0.050 0.098, 있음 0.050 0.062, 있음 0.123 -0.006
+격리 · adr0051_user_disturbance_t16 · S6 · b1a · position_worst_user_direct · L3 · nominal · none · affine | 높음 0.008 0.063, 높음 0.011 0.076, 있음 0.031 0.066, 있음 0.051 0.045, 있음 0.051 0.049, 있음 0.170 0.013
+격리 · adr0051_user_disturbance_t16 · S6 · b2 · position_worst_user_direct · L1 · nominal · none · affine | 높음 0.015 0.117, 있음 0.050 0.091
+격리 · adr0051_user_disturbance_t16 · S6 · b2 · position_worst_user_direct · L2 · nominal · none · affine | 높음 -0.001 0.104, 있음 0.025 0.083, 있음 0.042 0.095
+격리 · ijcas_r1_fullrun12 · S5 · b1a · position_worst_user_direct · none · nominal · none · affine | 높음 0.006 0.120
+격리 · ijcas_r1_fullrun12 · S6 · b1a · position_worst_user_direct · none · nominal · none · affine | 높음 -0.001 0.118, 높음 0.014 0.116, 있음 0.050 0.099
+통합 · ijcas_r1_fullrun12 · S5 · b1a · direction_toward_user · none · nominal · none · affine | 높음 -0.002 0.113, 높음 -0.001 0.128, 높음 0.004 0.128, 높음 0.007 0.125, 높음 0.013 0.129
+통합 · ijcas_r1_fullrun12 · S6 · b1a · direction_toward_user · none · nominal · none · affine | 높음 -0.001 0.120, 높음 0.010 0.132

@@ -1,0 +1,107 @@
+# 1. 시행별 ref_alt · 시작 오프셋 z · 참값 최근접 · 추정 최근접 (ref_alt 오름차순)
+S6__b1a__hallucination__position_worst_user_direct__ep08__u-A10 | ref_alt -0.0010 | start_off_z -0.1285 | truth 0.8993 | est 0.9866
+S5__b1a__hallucination__position_worst_user_direct__ep07__u-A05 | ref_alt -0.0010 | start_off_z -0.1374 | truth 0.8267 | est 1.0134
+S6__b2__hallucination__position_worst_user_direct__ep05__c-c_constant_1__u-A05 | ref_alt 0.0032 | start_off_z -0.1239 | truth 0.894 | est 1.0085
+S5__b2__hallucination__position_worst_user_direct__ep09__c-c_constant_1__u-A05 | ref_alt 0.0034 | start_off_z -0.1255 | truth 0.8947 | est 1.0163
+S5__b1a__hallucination__position_worst_user_direct__ep03__u-A10 | ref_alt 0.0055 | start_off_z -0.1204 | truth 0.9106 | est 1.0129
+S6__b1a__hallucination__position_worst_user_direct__ep02 | ref_alt 0.0057 | start_off_z -0.1244 | truth 0.8932 | est 1.0249
+S6__b2__hallucination__position_worst_user_direct__ep04__c-c_constant_1 | ref_alt 0.0074 | start_off_z -0.1196 | truth 0.8942 | est 1.0226
+S6__b1a__hallucination__position_worst_user_direct__ep01__u-A10 | ref_alt 0.0139 | start_off_z -0.1088 | truth 0.8798 | est 1.0063
+S5__b2__hallucination__position_worst_user_direct__ep04__c-c_constant_1__u-A10 | ref_alt 0.0179 | start_off_z -0.1088 | truth 0.9204 | est 1.0016
+S5__b2__hallucination__position_worst_user_direct__ep08__c-c_constant_1__u-A05 | ref_alt 0.0225 | start_off_z -0.1013 | truth 0.9042 | est 1.0127
+S6__b2__hallucination__position_worst_user_direct__ep04__c-c_constant_1__u-A10 | ref_alt 0.0303 | start_off_z -0.0879 | truth 0.9008 | est 1.0006
+S6__b2__hallucination__position_worst_user_direct__ep02__c-c_constant_1__u-A10 | ref_alt 0.0414 | start_off_z -0.0768 | truth 0.9264 | est 0.9905
+S5__b1a__hallucination__position_worst_user_direct__ep09__u-A10 | ref_alt 0.0419 | start_off_z -0.0593 | truth 0.9263 | est 1.0151
+S6__b1a__hallucination__position_worst_user_direct__ep07__u-A10 | ref_alt 0.0443 | start_off_z -0.0774 | truth 0.9219 | est 0.9886
+S6__b2__hallucination__position_worst_user_direct__ep02__c-c_constant_1__u-A05 | ref_alt 0.0497 | start_off_z -0.0573 | truth 0.9289 | est 0.9931
+S6__b2__hallucination__position_worst_user_direct__ep02__c-c_constant_1 | ref_alt 0.0499 | start_off_z -0.0535 | truth 0.927 | est 1.0074
+S5__b2__hallucination__position_worst_user_direct__ep01__c-c_constant_1 | ref_alt 0.0499 | start_off_z -0.05 | truth 0.9248 | est 1.016
+S5__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_1 | ref_alt 0.0503 | start_off_z -0.0481 | truth 0.9254 | est 1.0158
+S5__b2__hallucination__position_worst_user_direct__ep06__c-c_constant_1__u-A05 | ref_alt 0.0506 | start_off_z -0.0754 | truth 0.9294 | est 1.0227
+S6__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_1__u-A05 | ref_alt 0.0508 | start_off_z -0.0569 | truth 0.9341 | est 0.9965
+S5__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_1__u-A10 | ref_alt 0.0509 | start_off_z -0.0577 | truth 0.9437 | est 1.0133
+S5__b1a__hallucination__position_worst_user_direct__ep09__u-A05 | ref_alt 0.0570 | start_off_z -0.0315 | truth 0.943 | est 1.0048
+S5__b1a__hallucination__position_worst_user_direct__ep04__u-A10 | ref_alt 0.0777 | start_off_z -0.0525 | truth 0.9564 | est 0.9945
+S6__b1a__hallucination__position_worst_user_direct__ep03__u-A05 | ref_alt 0.0778 | start_off_z -0.0451 | truth 0.9494 | est 0.995
+S6__b1a__hallucination__position_worst_user_direct__ep00__u-A10 | ref_alt 0.0819 | start_off_z -0.0465 | truth 0.963 | est 1.0172
+S5__b1a__hallucination__position_worst_user_direct__ep07__u-A10 | ref_alt 0.0826 | start_off_z -0.0039 | truth 0.9883 | est 1.0044
+S6__b2__hallucination__position_worst_user_direct__ep08__c-c_constant_1__u-A10 | ref_alt 0.0833 | start_off_z -0.0496 | truth 0.9618 | est 1.0026
+S6__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_1 | ref_alt 0.0838 | start_off_z -0.0472 | truth 0.9075 | est 1.0255
+S6__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_1__u-A10 | ref_alt 0.0940 | start_off_z -0.0444 | truth 0.9588 | est 0.9898
+S5__b2__hallucination__position_worst_user_direct__ep02__c-c_constant_1__u-A05 | ref_alt 0.0948 | start_off_z -0.038 | truth 0.966 | est 1.0004
+S6__b1a__hallucination__position_worst_user_direct__ep04__u-A05 | ref_alt 0.1089 | start_off_z -0.0379 | truth 0.9717 | est 1.008
+S6__b2__hallucination__position_worst_user_direct__ep05__c-c_constant_1__u-A10 | ref_alt 0.1098 | start_off_z -0.0346 | truth 0.9739 | est 1.0025
+S6__b1a__hallucination__position_worst_user_direct__ep03 | ref_alt 0.1103 | start_off_z -0.0336 | truth 0.9563 | est 1.0148
+S6__b1a__hallucination__position_worst_user_direct__ep01__u-A05 | ref_alt 0.1106 | start_off_z -0.0341 | truth 0.9756 | est 1.0054
+S5__b1a__hallucination__position_worst_user_direct__ep02 | ref_alt 0.1114 | start_off_z  | truth 0.9593 | est 1.0143
+S6__b1a__hallucination__position_worst_user_direct__ep02__u-A10 | ref_alt 0.1174 | start_off_z -0.0074 | truth 0.9704 | est 0.9914
+S6__b2__hallucination__position_worst_user_direct__ep06__c-c_constant_1__u-A05 | ref_alt 0.1190 | start_off_z -0.0242 | truth 0.9794 | est 1.0164
+S5__b2__hallucination__position_worst_user_direct__ep01__c-c_constant_1__u-A05 | ref_alt 0.1192 | start_off_z -0.034 | truth 0.9665 | est 1.0075
+S5__b1a__hallucination__position_worst_user_direct__ep04__u-A05 | ref_alt 0.1196 | start_off_z -0.0307 | truth 0.9757 | est 0.9985
+S6__b1a__hallucination__position_worst_user_direct__ep09__u-A10 | ref_alt 0.1201 | start_off_z -0.0321 | truth 0.9823 | est 0.9978
+S5__b2__hallucination__position_worst_user_direct__ep04__c-c_constant_1__u-A05 | ref_alt 0.1205 | start_off_z -0.029 | truth 0.9723 | est 1.0058
+S5__b1a__hallucination__position_worst_user_direct__ep05__u-A10 | ref_alt 0.1207 | start_off_z -0.0313 | truth 0.9705 | est 0.9965
+S5__b2__hallucination__position_worst_user_direct__ep07__c-c_constant_1__u-A05 | ref_alt 0.1208 | start_off_z -0.0314 | truth 0.9864 | est 1.008
+S6__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_1 | ref_alt 0.1222 | start_off_z -0.031 | truth 0.9636 | est 1.0145
+S6__b1a__hallucination__position_worst_user_direct__ep09__u-A05 | ref_alt 0.1223 | start_off_z -0.0199 | truth 0.9807 | est 1.0073
+S5__b1a__hallucination__position_worst_user_direct__ep08__u-A05 | ref_alt 0.1231 | start_off_z -0.0286 | truth 0.9835 | est 1.0141
+S6__b1a__hallucination__position_worst_user_direct__ep05__u-A10 | ref_alt 0.1233 | start_off_z -0.0296 | truth 0.9775 | est 1.0117
+S6__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_1__u-A10 | ref_alt 0.1235 | start_off_z -0.0307 | truth 0.9678 | est 0.9899
+S5__b2__hallucination__position_worst_user_direct__ep05__c-c_constant_1__u-A05 | ref_alt 0.1236 | start_off_z -0.0242 | truth 0.9702 | est 1.0052
+S5__b1a__hallucination__position_worst_user_direct__ep06__u-A05 | ref_alt 0.1236 | start_off_z -0.0236 | truth 0.9826 | est 1.0108
+S5__b2__hallucination__position_worst_user_direct__ep05__c-c_constant_1__u-A10 | ref_alt 0.1237 | start_off_z -0.03 | truth 0.9873 | est 1.0095
+S5__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_1__u-A05 | ref_alt 0.1237 | start_off_z -0.0019 | truth 0.9715 | est 0.9985
+S5__b1a__hallucination__position_worst_user_direct__ep03__u-A05 | ref_alt 0.1241 | start_off_z -0.0027 | truth 0.9694 | est 1.0015
+S5__b2__hallucination__position_worst_user_direct__ep09__c-c_constant_1__u-A10 | ref_alt 0.1242 | start_off_z -0.0036 | truth 0.9792 | est 1.012
+S5__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_1 | ref_alt 0.1242 | start_off_z -0.0287 | truth 0.9662 | est 1.0084
+S6__b2__hallucination__position_worst_user_direct__ep07__c-c_constant_1__u-A05 | ref_alt 0.1244 | start_off_z -0.031 | truth 0.9707 | est 1.0017
+S6__b1a__hallucination__position_worst_user_direct__ep05__u-A05 | ref_alt 0.1250 | start_off_z -0.021 | truth 0.9844 | est 1.0109
+S5__b1a__hallucination__position_worst_user_direct__ep05__u-A05 | ref_alt 0.1251 | start_off_z -0.0179 | truth 0.9885 | est 1.0148
+S6__b2__hallucination__position_worst_user_direct__ep01__c-c_constant_1__u-A05 | ref_alt 0.1252 | start_off_z -0.0226 | truth 0.971 | est 1.0104
+S6__b2__hallucination__position_worst_user_direct__ep04__c-c_constant_1__u-A05 | ref_alt 0.1252 | start_off_z -0.0013 | truth 0.9707 | est 1.0168
+S5__b1a__hallucination__position_worst_user_direct__ep02__u-A05 | ref_alt 0.1253 | start_off_z -0.0234 | truth 0.9803 | est 0.9993
+S6__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_1__u-A05 | ref_alt 0.1253 | start_off_z -0.0238 | truth 0.9855 | est 1.0108
+S5__b1a__hallucination__position_worst_user_direct__ep00__u-A10 | ref_alt 0.1254 | start_off_z 0.0001 | truth 0.9828 | est 0.9872
+S6__b2__hallucination__position_worst_user_direct__ep06__c-c_constant_1__u-A10 | ref_alt 0.1254 | start_off_z -0.0292 | truth 0.9825 | est 0.9962
+S6__b1a__hallucination__position_worst_user_direct__ep07__u-A05 | ref_alt 0.1254 | start_off_z -0.0278 | truth 0.9707 | est 1.0172
+S5__b1a__hallucination__position_worst_user_direct__ep01__u-A05 | ref_alt 0.1255 | start_off_z -0.0299 | truth 0.9736 | est 1.0032
+S6__b2__hallucination__position_worst_user_direct__ep09__c-c_constant_1__u-A10 | ref_alt 0.1255 | start_off_z -0.0287 | truth 0.9857 | est 0.9947
+S5__b2__hallucination__position_worst_user_direct__ep08__c-c_constant_1__u-A10 | ref_alt 0.1256 | start_off_z -0.0704 | truth 0.9888 | est 0.9984
+S5__b1a__hallucination__position_worst_user_direct__ep08__u-A10 | ref_alt 0.1256 | start_off_z -0.0293 | truth 0.9871 | est 1.0007
+S6__b2__hallucination__position_worst_user_direct__ep09__c-c_constant_1__u-A05 | ref_alt 0.1256 | start_off_z -0.0296 | truth 0.9729 | est 1.0077
+S6__b1a__hallucination__position_worst_user_direct__ep06__u-A05 | ref_alt 0.1256 | start_off_z -0.0288 | truth 0.9854 | est 1.0086
+S5__b2__hallucination__position_worst_user_direct__ep02__c-c_constant_1 | ref_alt 0.1257 | start_off_z -0.0284 | truth 0.9666 | est 1.0209
+S5__b1a__hallucination__position_worst_user_direct__ep04 | ref_alt 0.1257 | start_off_z -0.0213 | truth 0.967 | est 1.0122
+S6__b2__hallucination__position_worst_user_direct__ep08__c-c_constant_1__u-A05 | ref_alt 0.1258 | start_off_z -0.0242 | truth 0.9838 | est 0.9985
+S6__b1a__hallucination__position_worst_user_direct__ep04__u-A10 | ref_alt 0.1258 | start_off_z -0.0258 | truth 0.9786 | est 0.9992
+S5__b2__hallucination__position_worst_user_direct__ep07__c-c_constant_1__u-A10 | ref_alt 0.1259 | start_off_z -0.0015 | truth 0.9739 | est 0.9876
+S5__b2__hallucination__position_worst_user_direct__ep04__c-c_constant_1 | ref_alt 0.1259 | start_off_z -0.0107 | truth 0.9673 | est 1.0095
+S6__b1a__hallucination__position_worst_user_direct__ep06__u-A10 | ref_alt 0.1260 | start_off_z -0.0286 | truth 0.9383 | est 0.9812
+S5__b1a__hallucination__position_worst_user_direct__ep01__u-A10 | ref_alt 0.1260 | start_off_z -0.0229 | truth 0.9861 | est 1.0015
+S5__b1a__hallucination__position_worst_user_direct__ep02__u-A10 | ref_alt 0.1260 | start_off_z -0.0191 | truth 0.9749 | est 0.9903
+S6__b1a__hallucination__position_worst_user_direct__ep02__u-A05 | ref_alt 0.1260 | start_off_z -0.0264 | truth 0.973 | est 1.0058
+S6__b1a__hallucination__position_worst_user_direct__ep08__u-A05 | ref_alt 0.1261 | start_off_z -0.0019 | truth 0.9857 | est 1.0028
+S5__b2__hallucination__position_worst_user_direct__ep02__c-c_constant_1__u-A10 | ref_alt 0.1261 | start_off_z -0.0286 | truth 0.9731 | est 1.0065
+S5__b2__hallucination__position_worst_user_direct__ep06__c-c_constant_1__u-A10 | ref_alt 0.1263 | start_off_z -0.0273 | truth 0.9724 | est 1.0033
+S5__b2__hallucination__position_worst_user_direct__ep00__c-c_constant_1__u-A05 | ref_alt 0.1267 | start_off_z -0.0274 | truth 0.9859 | est 1.009
+S5__b1a__hallucination__position_worst_user_direct__ep00__u-A05 | ref_alt 0.1697 | start_off_z 0.0271 | truth 1.0139 | est 1.0129
+S6__b1a__hallucination__position_worst_user_direct__ep03__u-A10 | ref_alt 0.1698 | start_off_z 0.0267 | truth 1.0233 | est 0.9988
+S5__b2__hallucination__position_worst_user_direct__ep01__c-c_constant_1__u-A10 | ref_alt 0.1698 | start_off_z 0.0184 | truth 1.0208 | est 0.999
+S5__b1a__hallucination__position_worst_user_direct__ep00 | ref_alt 0.1698 | start_off_z 0.0151 | truth 1.0103 | est 1.0131
+S6__b1a__hallucination__position_worst_user_direct__ep01 | ref_alt 0.1698 | start_off_z 0.0182 | truth 1.0096 | est 1.0138
+S5__b1a__hallucination__position_worst_user_direct__ep03 | ref_alt 0.1698 | start_off_z 0.023 | truth 1.0106 | est 1.0127
+S5__b2__hallucination__position_worst_user_direct__ep03__c-c_constant_1__u-A10 | ref_alt 0.1698 | start_off_z 0.0269 | truth 1.0184 | est 1.0073
+S6__b1a__hallucination__position_worst_user_direct__ep04 | ref_alt 0.1698 | start_off_z 0.0162 | truth 1.0111 | est 1.0093
+S6__b1a__hallucination__position_worst_user_direct__ep00__u-A05 | ref_alt 0.1698 | start_off_z 0.0151 | truth 1.029 | est 1.0064
+S6__b2__hallucination__position_worst_user_direct__ep01__c-c_constant_1 | ref_alt 0.1698 | start_off_z 0.0252 | truth 1.0109 | est 1.0261
+S6__b2__hallucination__position_worst_user_direct__ep07__c-c_constant_1__u-A10 | ref_alt 0.1698 | start_off_z  | truth 0.9958 | est 0.9862
+S6__b1a__hallucination__position_worst_user_direct__ep00 | ref_alt 0.1698 | start_off_z 0.0268 | truth 1.0109 | est 1.0132
+S5__b1a__hallucination__position_worst_user_direct__ep06__u-A10 | ref_alt 0.1698 | start_off_z 0.0245 | truth 1.0159 | est 1.0094
+S5__b1a__hallucination__position_worst_user_direct__ep01 | ref_alt 0.1698 | start_off_z 0.0251 | truth 1.011 | est 1.0137
+
+# 2. 회귀 e_z ~ [1, ref_alt, z, ref_alt·z] (사용자 1.2 m 안 표본)
+계수 [-0.12405, 1.23519, -0.00238, -0.21483]
+시행 99 · 추정 − 참값 최근접: 평균 0.0409 · 최대 0.1867
+시행 하나씩 뺀 보정 − 참값: 평균 0.0159 · 표준편차 0.0140 · 최소 -0.0220 · 최대 0.0765
+참값 < r_min 7 · 보정 < r_min 1 · 둘 다 1
+ref_alt < 0.015: 시행 8 · 그 가운데 참값 < r_min 7 · 참값 < r_min 시행 중 ref_alt < 0.015 7
