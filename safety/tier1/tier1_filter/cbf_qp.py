@@ -44,34 +44,55 @@ def _cbf_qp_solve(
     rhs: float,
     u_max: float | None,
 ) -> tuple[np.ndarray, dict]:
-    """1-constraint QP $\\min \\|u - u_\\text{nom}\\|^2$ s.t. $\\hat n^T u \\ge \\text{rhs}$ 의 closed-form 해.
+    """1-constraint QP $\\min \\|u - u_\\text{nom}\\|^2$ s.t. $\\hat n^T u \\ge \\text{rhs}$, $\\|u\\| \\le u_\\text{max}$ 의 closed-form 해.
 
-    KKT 분석:
-      - $\\hat n^T u_\\text{nom} \\ge \\text{rhs}$ 이면 (제약 비활성, $\\lambda = 0$):
-          $u^* = u_\\text{nom}$
-      - 아니면 (제약 활성, $\\lambda > 0$):
-          $\\lambda = \\text{rhs} - \\hat n^T u_\\text{nom}$
-          $u^* = u_\\text{nom} + \\lambda \\hat n$
-          검증: $\\hat n^T u^* = \\hat n^T u_\\text{nom} + \\lambda = \\text{rhs}$ ✓
+    $u_\\text{max}$ 미지정 (반공간 단독) — KKT:
+      - $\\hat n^T u_\\text{nom} \\ge \\text{rhs}$ 이면 $u^* = u_\\text{nom}$ ($\\lambda = 0$).
+      - 아니면 $\\lambda = \\text{rhs} - \\hat n^T u_\\text{nom}$, $u^* = u_\\text{nom} + \\lambda \\hat n$.
 
-    옵션 입력 saturation ($u_\\text{max}$): 결과 norm이 초과하면 비례 축소.
+    $u_\\text{max}$ 지정 (반공간 ∩ 공, ADR-0051 D11) — 볼록 집합 위로의 정확한 사영:
+      1. $\\text{rhs} > u_\\text{max}$ (실행 불가능): $u^* = u_\\text{max} \\hat n$ (최대 속도로 바깥).
+         법선 성분을 최대로 하는 유일한 해다. 정적 최소 마진 제약이 실행 가능하면 그것을 만족한다.
+      2. 공 위 사영 $P_B(u_\\text{nom})$ 이 반공간 안이면 그것이 해다.
+      3. 아니면 제약이 활성이다. 초평면 $\\hat n^T u = \\text{rhs}$ 와 공의 교집합(원판)에 사영한다:
+         법선 성분 = rhs, 접선 성분 = $u_\\text{nom}$ 의 접선 성분을 반경 $\\sqrt{u_\\text{max}^2 - \\text{rhs}^2}$ 로 제한.
+
+    종전 구현(반공간 해를 크기 비례 축소)은 rhs 가 양수이고 접선 성분이 클 때 축소 뒤
+    $\\hat n^T u$ 가 rhs 보다 작아져 제약을 깼다(최악 부족분 $u_\\text{max}(1 - 1/\\sqrt 2)$).
+
+    info 키:
+      - constraint_active: 공칭 입력이 제약을 위반했는가($\\hat n^T u_\\text{nom} < \\text{rhs}$, 로그 의미 유지).
+      - saturated: 크기 상한이 해에 작용했는가.
+      - infeasible: rhs 가 $u_\\text{max}$ 를 넘어 제약을 만족하는 해가 없는가.
     """
     cbf_lhs = float(n_hat @ u_nom)
-    if cbf_lhs >= rhs:
-        u_safe = u_nom.copy()
-        info: dict = {'constraint_active': False, 'lambda': 0.0, 'saturated': False}
-    else:
-        lam = rhs - cbf_lhs  # > 0
-        u_safe = u_nom + lam * n_hat
-        info = {'constraint_active': True, 'lambda': lam, 'saturated': False}
+    active = cbf_lhs < rhs
+    lam = rhs - cbf_lhs if active else 0.0
+    info: dict = {'constraint_active': active, 'lambda': lam,
+                  'saturated': False, 'infeasible': False}
 
-    if u_max is not None:
-        u_norm = float(np.linalg.norm(u_safe))
-        if u_norm > u_max:
-            u_safe = u_safe * (u_max / u_norm)
-            info['saturated'] = True
+    if u_max is None:
+        u_safe = u_nom + lam * n_hat if active else u_nom.copy()
+        return u_safe, info
 
-    return u_safe, info
+    if rhs > u_max:
+        info['saturated'] = True
+        info['infeasible'] = True
+        return u_max * n_hat, info
+
+    u_norm = float(np.linalg.norm(u_nom))
+    u_ball = u_nom * (u_max / u_norm) if u_norm > u_max else u_nom.copy()
+    if float(n_hat @ u_ball) >= rhs:
+        info['saturated'] = u_norm > u_max
+        return u_ball, info
+
+    tangential = u_nom - cbf_lhs * n_hat
+    t_norm = float(np.linalg.norm(tangential))
+    t_cap = float(np.sqrt(max(u_max * u_max - rhs * rhs, 0.0)))
+    if t_norm > t_cap:
+        tangential = tangential * (t_cap / t_norm)
+        info['saturated'] = True
+    return rhs * n_hat + tangential, info
 
 
 # ----------------------------------------------------------------------

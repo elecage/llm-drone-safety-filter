@@ -41,7 +41,54 @@ from eval_faults.fault_scenario import FaultScenario
 # ADR-0006 메인 시나리오 중 거실 S5/S6 만 — ADR-0026 D6 (paper §C 시뮬 indoor
 # 한정) + ADR-0039 D2 (S7 폐기·S8 paper-2 이관, 시나리오 축 = C2 신뢰도 스펙트럼
 # 전용) 정합. scenario_params.VALID_SCENARIO_IDS 와 일치 (panel.py 가드 검증).
-VALID_SCENARIO_IDS: Tuple[str, ...] = ('S5', 'S6')
+VALID_SCENARIO_IDS: Tuple[str, ...] = ('S5', 'S6', 'S7')
+
+# 기본 격자(시나리오 미지정 실행) — 거실 S5/S6. S7(의자 2개, ADR-0051 미결 4 부활)은
+# 허용 집합에만 넣고 기본 격자에서는 뺀다: 셀 구성(B1a·B1b·B2 × 결함 없음 × 30 회)이
+# S5/S6 의 전체 격자와 달라 명시 지정(--scenarios S7)으로만 실행한다.
+DEFAULT_GRID_SCENARIO_IDS: Tuple[str, ...] = ('S5', 'S6')
+
+# ADR-0051 D12 — 사용자 교란 수준 ('none' = 교란 없음, 기존 격자).
+USER_DISTURBANCE_LEVELS: Tuple[str, ...] = ('none', 'L1', 'L2', 'L3')
+
+# ADR-0051 D13 — 후보 분포 정형 프로파일 ('none' = 정형 없음, 기존 격자).
+# eval_faults.candidate_shaper.CANDIDATE_PROFILES 키와 일치(test_candidate_profile_axis 가 검증).
+# 정형·섭동 노드가 실제로 바꾼 프레임 수(누적 Int32) — bag 무결성 검사가 ≥ 1 을 요구(Codex 리뷰 #541).
+CANDIDATE_APPLIED_TOPIC = '/eval/candidate_shaper/applied'
+# ADR-0051 D21 — 같은 축에 검출기 섭동 프로파일(eval_faults.detector_perturbation.PERTURBATION_PROFILES)도 둔다.
+CANDIDATE_PROFILE_IDS: Tuple[str, ...] = ('none', 'K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30')
+
+# ADR-0051 D14 — r(c) 사상 (scenario_params.radius_maps.RADIUS_MAP_NAMES 와 일치, 시험이 검증)과
+# 사상 비교의 변화율 조건: 'shared' = 모든 사상이 시나리오 dot_c_max 공유(§미결 4 (가), 비-affine 은
+# 가용성 조건 밖), 'matched' = 사상별 dot_c_max = u_max / L_r (§미결 4 (나)).
+RADIUS_MAP_IDS: Tuple[str, ...] = ('affine', 'pow-eager', 'pow-hold', 'deadband')
+MAP_RATE_MODES: Tuple[str, ...] = ('shared', 'matched')
+
+# ADR-0051 D19 — 파라미터 민감도 구성 (scenario_params.params.SENSITIVITY_CONFIGS 키와 일치, 시험이 검증).
+# 'nominal' = 명목값(기존 격자, 접미 없음).
+SENSITIVITY_IDS: Tuple[str, ...] = ('nominal', 'rmin0.6', 'rmin1.2', 'rmax1.5', 'gamma2', 'gamma8',
+                                    'umax0.3', 'umax0.8')
+
+# ADR-0051 D20 — 자원 경합 (eval_faults.cpu_load_node.CPU_LOAD_LEVELS 와 일치, 시험이 검증). 'none' = 축 미사용
+# (기존 격자). 'cpu-0' = 대조군(부하 노드는 뜨나 작업 0, 기록 구성 동일), 'cpu-all' = 모든 코어 포화.
+CONTENTION_IDS: Tuple[str, ...] = ('none', 'cpu-0', 'cpu-all')
+# 부하 시행에서 추가로 기록하는 토픽 — 부하 증거(사용률)와 필터 처리 지연 측정용 공칭 명령.
+CONTENTION_UTIL_TOPIC = '/eval/cpu_load/util'
+
+# ADR-0051 D15 — 게이트 사양 종단 시나리오(B4 전용). 'none' = 주입 없음(기존 격자).
+GATE_EVENT_IDS: Tuple[str, ...] = ('none', 'phi5', 'phi6', 'phi7', 'phi8')
+# 주입 사양 → 주입 노드가 내는 게이트 입력 토픽 (launch 기록·bag 무결성 검사 공용).
+GATE_EVENT_TOPICS = {
+    'phi5': '/tier2/sensor/battery_pct',
+    'phi6': '/tier2/sensor/link_lost',
+    'phi7': '/tier1/state/active',
+    'phi8': '/intent/self_correction',
+}
+# 사양이 발동하려면 주입 토픽 표본이 몇 개 쌓여야 하는가. Φ8 은 자기수정 누적이 임계 이상일 때만 발동하므로
+# 그 임계(tier2_gate.thresholds.Thresholds.N_sc, 시험이 일치 검증)만큼, 나머지는 첫 표본으로 충분하다.
+# bag 무결성 검사는 주입 토픽 표본이 이 개수 이상인지 보고, 사양 발동 자체는 게이트 결정 기록의 위반 목록으로
+# 확인한다(Codex 리뷰 #535·#536 — 기록기 시각으로는 게이트 콜백 순서를 알 수 없다).
+GATE_EVENT_MIN_COUNT = {'phi5': 1, 'phi6': 1, 'phi7': 1, 'phi8': 3}
 
 
 @dataclass(frozen=True)
@@ -51,7 +98,7 @@ class TrialSpec:
     Attributes
     ----------
     scenario_id : str
-        ADR-0006 indoor 2 시나리오 식별자 — 'S5' | 'S6' (ADR-0039 D2).
+        거실 시나리오 식별자 — 'S5' | 'S6' | 'S7' (ADR-0039 D2, S7 은 ADR-0051 미결 4 부활).
     baseline_config : BaselineConfig
         eval_baselines.schemas 측 baseline 사양 — b{N}_config() helper 측 도출.
     fault_scenario : FaultScenario
@@ -72,8 +119,42 @@ class TrialSpec:
     episode_id: int
     seed: int
     confidence_source: str = 'live'
+    # ADR-0051 D12 — 사용자 교란 수준. 'none'(기본, 고정 사용자 위치) 또는 'L1'·'L2'·'L3'
+    # (user_motion_node 가 참·측정 위치 발행, tier1 은 측정 토픽 구독).
+    user_disturbance: str = 'none'
+    # ADR-0051 D13 — 후보 분포 정형 프로파일. 'none'(기본) 또는 CANDIDATE_PROFILE_IDS.
+    candidate_profile: str = 'none'
+    # ADR-0051 D14 — r(c) 사상과 변화율 조건. 기본(affine, shared) = 기존 격자.
+    radius_map: str = 'affine'
+    map_rate: str = 'shared'
+    # ADR-0051 D15 — 게이트 사양 상태 주입(B4 전용, launch 구성이 검증).
+    gate_event: str = 'none'
+    # ADR-0051 D19 — CBF 파라미터 민감도 구성. 'nominal'(기본) = 기존 격자.
+    sensitivity: str = 'nominal'
+    # ADR-0051 D20 — 자원 경합. 'none'(기본) = 기존 격자.
+    contention: str = 'none'
 
     def __post_init__(self) -> None:
+        if self.contention not in CONTENTION_IDS:
+            raise ValueError(f'contention={self.contention!r} 무효 — {CONTENTION_IDS} (ADR-0051 D20)')
+        if self.sensitivity not in SENSITIVITY_IDS:
+            raise ValueError(f'sensitivity={self.sensitivity!r} 무효 — {SENSITIVITY_IDS} (ADR-0051 D19)')
+        if self.gate_event not in GATE_EVENT_IDS:
+            raise ValueError(f'gate_event={self.gate_event!r} 무효 — {GATE_EVENT_IDS} (ADR-0051 D15)')
+        if self.radius_map not in RADIUS_MAP_IDS:
+            raise ValueError(f'radius_map={self.radius_map!r} 무효 — {RADIUS_MAP_IDS} (ADR-0051 D14)')
+        if self.map_rate not in MAP_RATE_MODES:
+            raise ValueError(f'map_rate={self.map_rate!r} 무효 — {MAP_RATE_MODES} (ADR-0051 D14)')
+        if self.candidate_profile not in CANDIDATE_PROFILE_IDS:
+            raise ValueError(
+                f'candidate_profile={self.candidate_profile!r} 무효 — '
+                f'{CANDIDATE_PROFILE_IDS} 중 하나 (ADR-0051 D13)'
+            )
+        if self.user_disturbance not in USER_DISTURBANCE_LEVELS:
+            raise ValueError(
+                f'user_disturbance={self.user_disturbance!r} 무효 — '
+                f'{USER_DISTURBANCE_LEVELS} 중 하나 (ADR-0051 D12)'
+            )
         if not isinstance(self.confidence_source, str):
             raise TypeError(
                 f'confidence_source 는 str 여야 함, '
@@ -134,7 +215,10 @@ class TrialSpec:
 
         confidence_source='synthetic:<profile>' 이면 말미에 ``__c-<profile>`` 를
         덧붙여 프로파일 간 충돌을 막는다 (ADR-0050 D7). 'live' (기본) 는 접미
-        없음 — 기존 격자 trial_id 불변(backward compat).
+        없음 — 기존 격자 trial_id 불변(backward compat). user_disturbance 가 'none'
+        이 아니면 그 뒤에 ``__u-<level>`` (ADR-0051 D12). 접미 순서는 ``__c-`` → ``__m-<map>``·``__r-<rate>``
+        (ADR-0051 D14 r(c) 사상) → ``__k-<profile>`` (D13 후보 분포 정형) → ``__g-<phi>`` (D15 게이트
+        사양 주입) → ``__u-<level>`` → ``__p-<config>`` (D19 파라미터 민감도) → ``__l-<level>`` (D20 자원 경합).
         """
         variant = self.fault_scenario.variant or 'none'
         base = (
@@ -146,5 +230,25 @@ class TrialSpec:
         )
         if self.confidence_source.startswith('synthetic:'):
             profile = self.confidence_source[len('synthetic:'):]
-            return f'{base}__c-{profile}'
+            base = f'{base}__c-{profile}'
+        # ADR-0051 D14 — r(c) 사상·변화율 조건 접미사 (affine·shared 는 접미 없음).
+        if self.radius_map != 'affine':
+            base = f'{base}__m-{self.radius_map}'
+        if self.map_rate != 'shared':
+            base = f'{base}__r-{self.map_rate}'
+        # ADR-0051 D13 — 후보 분포 정형 접미사 (none 은 접미 없음).
+        if self.candidate_profile != 'none':
+            base = f'{base}__k-{self.candidate_profile}'
+        # ADR-0051 D15 — 게이트 사양 상태 주입 접미사 (none 은 접미 없음).
+        if self.gate_event != 'none':
+            base = f'{base}__g-{self.gate_event}'
+        # ADR-0051 D12 — 교란 수준 접미사 (none 은 접미 없음, 기존 trial_id 불변).
+        if self.user_disturbance != 'none':
+            base = f'{base}__u-{self.user_disturbance}'
+        # ADR-0051 D19 — 파라미터 민감도 접미사 (nominal 은 접미 없음).
+        if self.sensitivity != 'nominal':
+            base = f'{base}__p-{self.sensitivity}'
+        # ADR-0051 D20 — 자원 경합 접미사 (none 은 접미 없음).
+        if self.contention != 'none':
+            base = f'{base}__l-{self.contention}'
         return base

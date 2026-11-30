@@ -25,7 +25,10 @@ class Thresholds:
     # ADR-0019 D4 — contradicts 술어 임계.
     # (D_cancel 제거 — ADR-0049 D6: C1이 의미 인자 판(target 변경·방향 반전)으로
     #  전환돼 위치 거리 임계 불요.)
-    eps_vp: float = 0.1       # inspect viewpoint 도달 허용 [m], C3·C4·C5.
+    # ADR-0051 §미결 5 (나) — 0.1 → 0.2: 종료 기준이 실행 계층 목표 지점이 되면서, waypoint follower 가
+    # 목표 지점 arrival_radius_m(0.15) 안에서 이동 속도를 0 으로 내 드론이 0.10–0.15 m 에 멈출 수 있다.
+    # 허용이 그보다 작으면 판정이 시작되지 않는다(Codex 리뷰 #556). 0.15 + 정지비행 흔들림 여유.
+    eps_vp: float = 0.2       # inspect viewpoint 도달 허용 [m], C3·C4·C5.
     tau_settle: float = 1.0   # inspect-in-progress 종료 안정 시간 [s].
     eps_dock: float = 0.2     # return_to_dock 도달 허용 [m], C6·C7.
 

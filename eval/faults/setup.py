@@ -28,6 +28,10 @@ setup(
     entry_points={
         'console_scripts': [
             'injector_node = eval_faults.injector_node:main',
+            'candidate_shaper_node = eval_faults.candidate_shaper_node:main',
+            'gate_event_injector = eval_faults.gate_event_injector_node:main',
+            'fuzz_driver = eval_faults.fuzz_driver_node:main',
+            'cpu_load_node = eval_faults.cpu_load_node:main',
         ],
     },
 )

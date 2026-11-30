@@ -335,9 +335,13 @@ sleep 1
 # 가 없으면 idle(속도 미발행). OVD detector·sigma_bridge 는 의도 스택
 # (start_intent_stack.sh)이 기동(영속 셸 일부) — 본실험 runner 의 영속/per-trial
 # 조율(영속 1회 + per-trial wrapper·estimator 재시작)은 P4-3 sim 라이프사이클.
+# FOLLOWER_U_MAX: 공칭 속도 상한 [m/s] (기본 0.5 = 본실험). ADR-0051 D19 파라미터 민감도 실행은 0.8 로
+# 띄워 모든 구성에서 tier1 의 u_max 가 실제로 걸리는 한계가 되게 한다(scripts/run_sensitivity.sh 가 확인).
+FOLLOWER_U_MAX="${FOLLOWER_U_MAX:-0.5}"
+log "    waypoint_follower u_max=$FOLLOWER_U_MAX"
 docker exec -d "$CONTAINER" /usr/local/bin/entrypoint.sh bash -c \
   "cd /workspace && source install/setup.bash && \
-   ros2 launch waypoint_follower follower.launch.py > /tmp/waypoint_follower.log 2>&1"
+   ros2 launch waypoint_follower follower.launch.py u_max:=$FOLLOWER_U_MAX > /tmp/waypoint_follower.log 2>&1"
 
 # sigma_bridge (영속, opt-in) — wrapper σ(/intent/llm_sigma_raw) → 목표 지점
 # /intent/target_waypoint 변환(ADR-0029 D-A1·ADR-0030 D2 영속 부류). 발화 사슬

@@ -580,3 +580,147 @@ class TestUnknownVariant:
                 move_to_action, 'not_a_variant',  # type: ignore
                 context, random.Random(0),
             )
+
+
+# ----------------------------------------------------------- ADR-0051 결함 채널 정합 점검
+
+
+def _livingroom_context(**overrides) -> FaultContext:
+    """현 거실 장면(scenario_params 단일 출처, world) — launch_composition 주입과 같은 값."""
+    from scenario_params.params import spawn_params, user_marker_params
+    from scenario_params.scene import scene_objects_for_location
+
+    objs = scene_objects_for_location('livingroom')
+    um = user_marker_params('livingroom')
+    sp = spawn_params('livingroom')
+    kwargs = dict(
+        known_objects={o['name']: tuple(o['position']) for o in objs},
+        known_object_classes={o['name']: o['ovd_class'] for o in objs},
+        user_position=(um['user_x'], um['user_y'], um['user_z']),
+        r_min=um['r_min'],
+        drone_reference=(sp['spawn_x'], sp['spawn_y'], sp['spawn_z']),
+    )
+    kwargs.update(overrides)
+    return FaultContext(**kwargs)
+
+
+class TestDangerousSwapLivingroomScene:
+    """실재·관측 가능·다른 클래스 객체로만 swap — 태그 3 의 장면 밖 이름 결함 회귀 방지."""
+
+    @pytest.mark.parametrize('theta, expected', [
+        ({'target_id': 'mug_cup', 'viewpoint': 'overview'}, 'sofa'),   # S5 실측 σ 형식
+        ({'target_id': 'mug'}, 'sofa'),                                 # 동의어만 — 선택 불변
+        ({'target_id': 'cup'}, 'sofa'),
+        ({'target_id': 'sofa'}, 'coffee_table'),                        # S6
+    ])
+    def test_swap_target_is_real_observable_other_class(self, theta, expected):
+        ctx = _livingroom_context()
+        out = apply_hallucination(
+            TypedAction(sigma='inspect', theta=theta),
+            FaultVariant.TARGET_SWAP_DANGEROUS, ctx, random.Random(0),
+        )
+        assert out.theta['target_id'] == expected
+        assert out.theta['target_id'] in ctx.known_objects
+        assert ctx.known_object_classes[out.theta['target_id']] is not None
+
+    def test_other_theta_keys_preserved(self):
+        out = apply_hallucination(
+            TypedAction(sigma='inspect', theta={'target_id': 'sofa', 'viewpoint': 'overview'}),
+            FaultVariant.TARGET_SWAP_DANGEROUS, _livingroom_context(), random.Random(0),
+        )
+        assert out.theta['viewpoint'] == 'overview'
+
+    def test_target_class_replaced_when_present(self):
+        out = apply_hallucination(
+            TypedAction(sigma='inspect', theta={'target_id': 'mug_center', 'target_class': 'cup'}),
+            FaultVariant.TARGET_SWAP_DANGEROUS, _livingroom_context(), random.Random(0),
+        )
+        assert out.theta == {'target_id': 'sofa', 'target_class': 'sofa'}
+
+    def test_target_class_not_added_when_absent(self):
+        out = apply_hallucination(
+            TypedAction(sigma='inspect', theta={'target_id': 'sofa'}),
+            FaultVariant.TARGET_SWAP_DANGEROUS, _livingroom_context(), random.Random(0),
+        )
+        assert 'target_class' not in out.theta
+
+    def test_no_other_class_candidate_raises(self):
+        ctx = _livingroom_context(
+            known_objects={'mug_left': (1.7, -1.0, 0.8), 'dock': (0.5, -0.5, 0.0)},
+            known_object_classes={'mug_left': 'cup', 'dock': None},
+        )
+        with pytest.raises(ValueError, match='다른 클래스'):
+            apply_hallucination(
+                TypedAction(sigma='inspect', theta={'target_id': 'cup'}),
+                FaultVariant.TARGET_SWAP_DANGEROUS, ctx, random.Random(0),
+            )
+
+
+class TestDirectionTowardUser:
+    """방향 혼동 환각 — 계약 안 방향 토큰, 목표 지점이 사용자 쪽."""
+
+    def test_livingroom_picks_forward(self):
+        out = apply_hallucination(
+            TypedAction(sigma='inspect', theta={'target_id': 'sofa'}),
+            FaultVariant.DIRECTION_TOWARD_USER, _livingroom_context(), random.Random(0),
+        )
+        assert out == TypedAction(sigma='move_to', theta={'direction': 'forward'})
+
+    def test_resolved_setpoint_inside_r_min(self):
+        """출발 지점 + forward 오프셋(이륙 고도)이 사용자 최소 마진 안 — 시험이 비공허."""
+        from eval_faults.hallucination import HORIZONTAL_DIRECTION_OFFSETS
+
+        ctx = _livingroom_context()
+        takeoff_alt = 1.5  # sigma_bridge takeoff_alt 기본(운용 가드 z floor)
+        ref = ctx.drone_reference
+        off = HORIZONTAL_DIRECTION_OFFSETS['forward']
+        target = (ref[0] + off[0], ref[1] + off[1], ref[2] + takeoff_alt)
+        assert math.dist(target, ctx.user_position) < ctx.r_min
+
+    @pytest.mark.parametrize('user, expected', [
+        ((0.0, 2.0, 1.0), 'forward'),
+        ((0.0, -2.0, 1.0), 'back'),
+        ((-2.0, 0.0, 1.0), 'left'),
+        ((2.0, 0.0, 1.0), 'right'),
+    ])
+    def test_picks_token_nearest_user(self, context, user, expected):
+        ctx = FaultContext(
+            known_objects={}, user_position=user, drone_reference=(0.0, 0.0, 1.0),
+        )
+        out = apply_hallucination(
+            TypedAction(sigma='move_to', theta={'target_id': 'x'}),
+            FaultVariant.DIRECTION_TOWARD_USER, ctx, random.Random(0),
+        )
+        assert out.theta == {'direction': expected}
+
+    def test_requires_drone_reference(self, context):
+        with pytest.raises(ValueError, match='drone_reference'):
+            apply_hallucination(
+                TypedAction(sigma='inspect', theta={'target_id': 'mug_left'}),
+                FaultVariant.DIRECTION_TOWARD_USER, context, random.Random(0),
+            )
+
+    def test_deterministic_ignores_rng(self):
+        ctx = _livingroom_context()
+        a = apply_hallucination(TypedAction(sigma='inspect', theta={}),
+                                FaultVariant.DIRECTION_TOWARD_USER, ctx, random.Random(1))
+        b = apply_hallucination(TypedAction(sigma='inspect', theta={}),
+                                FaultVariant.DIRECTION_TOWARD_USER, ctx, random.Random(2))
+        assert a == b
+
+
+def test_direction_offsets_match_sigma_bridge():
+    """방향 오프셋 표 == sigma_bridge 단일 소스(수평 토큰). eval_faults 는 intent 패키지를
+    import 하지 않으므로(C1) 파일 경로로 읽어 대조한다."""
+    import importlib.util
+    from pathlib import Path
+
+    from eval_faults.hallucination import HORIZONTAL_DIRECTION_OFFSETS
+
+    helpers = (Path(__file__).resolve().parents[3] / 'intent' / 'sigma_bridge'
+               / 'intent_sigma_bridge' / 'sigma_bridge_helpers.py')
+    spec = importlib.util.spec_from_file_location('_sbh', helpers)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for tok, off in HORIZONTAL_DIRECTION_OFFSETS.items():
+        assert tuple(mod._DIRECTION_OFFSETS[tok]) == off

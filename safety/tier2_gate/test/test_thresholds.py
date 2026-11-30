@@ -24,7 +24,7 @@ def test_default_operational_thresholds_match_adr_0013_d5():
 def test_default_contradicts_thresholds_match_adr_0019_d4():
     # (D_cancel 제거 — ADR-0049 D6: C1 의미 인자 판 전환으로 거리 임계 불요.)
     assert not hasattr(DEFAULT, 'D_cancel')
-    assert DEFAULT.eps_vp == 0.1
+    assert DEFAULT.eps_vp == 0.2
     assert DEFAULT.tau_settle == 1.0
     assert DEFAULT.eps_dock == 0.2
 

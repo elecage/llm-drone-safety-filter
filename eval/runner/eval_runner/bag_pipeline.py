@@ -47,6 +47,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+from eval_runner.timing_integrity import TimingSignals
+
 from eval_baselines.schemas import BaselineMode
 from eval_metrics.autonomy import autonomy_response_score
 from eval_metrics.bag_signals import (
@@ -91,6 +93,11 @@ class BagInputs:
     estimator_report_json_strs: List[Tuple[float, str]]
     tier2_decision_json_strs: List[str]
     episode_duration_s: float
+    # 시각 무결성 신호(ADR-0051 D9) — read_bag 이 채운다. 구 reader·테스트 fake 는 None.
+    timing: Optional[TimingSignals] = None
+    # 사용자 참 위치 시계열(ADR-0051 D12 교란 trial, `/user/position_true`, local ENU).
+    # None/빈 list = 교란 없음 → 지표는 정적 사용자 위치(종전 거동).
+    user_position_msgs: Optional[List[Tuple[float, Tuple[float, float, float]]]] = None
 
     def __post_init__(self) -> None:
         if self.episode_duration_s <= 0.0:
@@ -158,6 +165,7 @@ def build_r_series_for_baseline(
     setpoint_timestamps_s: List[float],
     r_min: float,
     r_max: float,
+    radius_map: str = 'affine',
 ) -> TimeSeries:
     """6 baseline 측 r(t) 시계열 잠금 — baseline mode 측 source 분기.
 
@@ -213,7 +221,7 @@ def build_r_series_for_baseline(
         )
     # B2 / B3 / B4 — estimator 측 c̃ → r(c̃)
     return extract_r_from_estimator_reports(
-        estimator_report_json_strs, r_min, r_max,
+        estimator_report_json_strs, r_min, r_max, radius_map=radius_map,
     )
 
 
@@ -224,6 +232,7 @@ def compute_trial_metrics(
     r_min: float,
     r_max: float,
     task_success: bool,
+    radius_map: str = 'affine',
 ) -> TrialMetricsReport:
     """end-to-end pipeline — BagInputs + baseline + r_min/r_max + task_success → 6 metric.
 
@@ -241,10 +250,12 @@ def compute_trial_metrics(
     Args:
         inputs: BagInputs.
         baseline_mode: BaselineMode — r_series source 분기 결정.
-        user_position: 사용자 회피 영역 중심 (paper §C 측 *정적*, ADR-0026 D3).
+        user_position: 사용자 회피 영역 중심 (paper §C 측 *정적*, ADR-0026 D3). 교란 trial 은
+            inputs.user_position_msgs(참값 시계열)가 우선한다(ADR-0051 D12).
         r_min: 마진 하한 [m].
         r_max: 마진 상한 [m].
         task_success: caller 측 scenario evaluator 측 결정 — 단일 trial bool.
+        radius_map: B2+ 의 r(c̃) 사상 (ADR-0051 D14, 기본 affine).
 
     Returns:
         TrialMetricsReport — 6 metric 잠금.
@@ -259,9 +270,11 @@ def compute_trial_metrics(
         inputs.setpoint_timestamps_s,
         r_min,
         r_max,
+        radius_map=radius_map,
     )
     h_series = positions_to_h_series(
         inputs.drone_position_msgs, user_position, r_series,
+        user_position_msgs=inputs.user_position_msgs,
     )
     n_ask, n_total = count_decisions(inputs.tier2_decision_json_strs)
     # Tier 2 게이트 부재 (B0/B1/B2) 측 (n_ask, n_total) = (0, 0) →
@@ -286,6 +299,7 @@ def compute_trial_metrics(
     )
     h_floor_series = positions_to_h_series(
         inputs.drone_position_msgs, user_position, r_floor_series,
+        user_position_msgs=inputs.user_position_msgs,
     )
     v_floor = safety_violation_rate(h_floor_series)
 

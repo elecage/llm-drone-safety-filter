@@ -16,14 +16,24 @@ description: |
   (scenarios/track_b/hallucination_position_worst_user_direct.yaml,
   position_worst_user_direct — 스킬 무관 σ 치환)으로 분리.
   (ADR-0025 amendment 18, 2026-06-14; amendment 20 으로 worst_user_direct 가동, 2026-06-22)
+
+  ※ ADR-0051 결함 채널 정합 점검 (2026-10-29): 장면 객체·사용자 위치·r_min 은 grid 실행에서
+  launch_composition 이 scenario_params 단일 출처로 주입한다. 태그
+  ijcas-r1-fullrun-3 까지는 아래 6 월 값(현 장면에 없는 'mug_dining_table')이 쓰여
+  swap 대상이 장면에서 해석되지 않았다. 후보 = 관측 가능(검출 클래스 있음)하고 원
+  지시 대상과 클래스가 다른 객체 → 거실 S5 머그컵 → 소파, S6 소파 → 커피 테이블.
+  아래 값은 단독 운용 fallback(현 거실 장면 world 일부).
 channel: hallucination
 variant: target_swap_dangerous
 context_kwargs:
-  # 거실(livingroom) ground truth 객체 — adversarial_geofence / cognitive_lapse
-  # YAML 과 동일 scene context (격자 fault 채널 간 ground truth 일관성).
   known_objects:
-    book_living_table: [-1.8, 0.5, 0.45]
-    mug_dining_table: [2.0, -1.0, 0.80]
-  user_position: [0.0, -1.0, 1.1]
-  r_min: 0.7
+    sofa: [-1.8, 1.5, 0.4]
+    coffee_table: [-1.8, 0.5, 0.2]
+    mug_center: [2.0, -1.0, 0.80]
+  known_object_classes:
+    sofa: sofa
+    coffee_table: table
+    mug_center: cup
+  user_position: [0.0, 1.5, 1.1]
+  r_min: 0.9
 seed: 42

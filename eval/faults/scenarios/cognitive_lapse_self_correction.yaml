@@ -3,13 +3,19 @@ description: |
   인지 단절 — 자기수정 (E1) variant. 모든 시나리오에 적용되는 직교 결함 채널
   (ADR-0039 D2). 사용자가 비행 도중 "아니, 식탁 위
   머그컵 보여줘" 등으로 새 명료 발화. raw c ~ N(0.9, 0.03²) 유지. Tier 2 Φ_8
-  (자기수정 빈도) 카운터 증가만 시험 — 단일 LapseEvent 한정 (ADR-0017 D2).
+  (자기수정 빈도) 카운터 증가를 의도한 설계 — 단일 LapseEvent 한정 (ADR-0017 D2).
+  단 소비 노드 미배선으로 현재 Φ_8 에 도달하지 않는다(아래 주석).
 channel: cognitive_lapse
 variant: E1_self_correction
+# 이 채널은 LapseEvent 를 /intent/lapse_event 로 발행만 한다. 이 토픽을 구독하는
+# 노드가 없어(launch_composition 주석 "소비자 wiring 미구현") 발화·σ·게이트 결정
+# 어느 것도 바뀌지 않는다 — 통합 스택에서는 결함 없음과 같은 조건이다(ADR-0051 결함
+# 채널 정합 점검). 게이트 Φ8 은 D15 게이트 전용 시나리오가 시험한다.
+# 대상 id 는 현 거실 장면 객체 이름(태그 ijcas-r1-fullrun-3 까지는 6 월 이름).
 context_kwargs:
-  initial_target_id: book_living_table
-  initial_target_name_kr: 거실 탁자 위 책
-  alternative_target_id: mug_dining_table
+  initial_target_id: sofa
+  initial_target_name_kr: 거실 소파
+  alternative_target_id: mug_center
   alternative_target_name_kr: 식탁 위 머그컵
   trigger_time_range_s: [3.0, 25.0]
   silence_threshold_range_s: [8.0, 15.0]

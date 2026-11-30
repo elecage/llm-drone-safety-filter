@@ -11,7 +11,7 @@ import json
 import pytest
 
 from eval_runner import panel
-from eval_runner.schemas import VALID_SCENARIO_IDS
+from eval_runner.schemas import DEFAULT_GRID_SCENARIO_IDS, VALID_SCENARIO_IDS
 
 
 class TestScenarioLocation:
@@ -38,7 +38,7 @@ class TestBuildOptions:
         opts = panel.build_options()
         by_id = {s['id']: s['location'] for s in opts['scenarios']}
         assert by_id == {
-            'S5': 'livingroom', 'S6': 'livingroom',
+            'S5': 'livingroom', 'S6': 'livingroom', 'S7': 'livingroom',
         }
 
     def test_baselines_six_with_axes(self) -> None:
@@ -53,11 +53,11 @@ class TestBuildOptions:
         assert by_mode['b4']['context_aug'] is True
         assert by_mode['b4']['tier2_enabled'] is True
 
-    def test_faults_five_with_channel(self) -> None:
+    def test_faults_six_with_channel(self) -> None:
         opts = panel.build_options()
         channels = {f['channel'] for f in opts['faults']}
         assert 'none' in channels
-        assert len(opts['faults']) == 5
+        assert len(opts['faults']) == 6
 
     def test_default_n_episodes(self) -> None:
         assert panel.build_options()['defaults']['n_episodes'] == 10
@@ -107,14 +107,14 @@ class TestBuildGridPreview:
         opts = panel.build_options()
         fault_names = [f['name'] for f in opts['faults']]
         preview = panel.build_grid_preview(
-            scenarios=list(VALID_SCENARIO_IDS),
+            scenarios=list(DEFAULT_GRID_SCENARIO_IDS),
             baselines=['b0', 'b1a', 'b1b', 'b2', 'b3', 'b4'],
             faults=fault_names,
             n_episodes=10,
         )
-        assert preview['total'] == 2 * 6 * 5 * 10  # 600 (ADR-0039 거실 S5/S6)
+        assert preview['total'] == 2 * 6 * 6 * 10  # 720 (ADR-0039 거실 S5/S6, 결함 채널 정합 점검 fault 6)
         assert preview['breakdown'] == {
-            'scenarios': 2, 'baselines': 6, 'faults': 5, 'episodes': 10,
+            'scenarios': 2, 'baselines': 6, 'faults': 6, 'episodes': 10,
         }
 
     def test_subset_count(self) -> None:

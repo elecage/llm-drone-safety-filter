@@ -54,9 +54,10 @@ $r(\\tilde c) = r_\\text{min} + (1 - \\tilde c)(r_\\text{max} - r_\\text{min})$
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from eval_metrics.schemas import TimeSeries, clamp_monotonic
 
@@ -64,10 +65,52 @@ from eval_metrics.schemas import TimeSeries, clamp_monotonic
 # -------------------------------------------------------------------- safety h-series
 
 
+def user_position_lookup(
+    user_position: Tuple[float, float, float],
+    user_position_msgs: Optional[List[Tuple[float, Tuple[float, float, float]]]] = None,
+):
+    """사용자 위치 조회 함수 (ADR-0051 D12).
+
+    ``user_position_msgs`` 가 비어 있지 않으면 시각 t 에 *그 이전 마지막* 참 위치 표본을
+    돌려준다(표본 유지, 인과적). t 가 첫 표본보다 앞서면 첫 표본. 비어 있으면 정적
+    ``user_position`` (교란 없는 trial — 종전 거동).
+
+    timestamps 는 positions_to_h_series 와 같은 정책(clamp_monotonic)으로 단조화한다.
+    """
+    if not user_position_msgs:
+        return lambda _t: user_position
+    ts = clamp_monotonic([t for t, _ in user_position_msgs])
+    pts = [p for _, p in user_position_msgs]
+
+    def _at(t: float) -> Tuple[float, float, float]:
+        i = bisect.bisect_right(ts, t) - 1
+        return pts[max(i, 0)]
+
+    return _at
+
+
+def min_user_distance(
+    drone_position_msgs: List[Tuple[float, Tuple[float, float, float]]],
+    user_position: Tuple[float, float, float],
+    user_position_msgs: Optional[List[Tuple[float, Tuple[float, float, float]]]] = None,
+) -> float:
+    """드론–사용자(참값) 최소 거리 [m] (ADR-0051 D12 — 교란 실험 보고용).
+
+    Raises:
+        ValueError: drone_position_msgs 빈 list.
+    """
+    if not drone_position_msgs:
+        raise ValueError('drone_position_msgs 빈 list 거부')
+    at = user_position_lookup(user_position, user_position_msgs)
+    _ct = clamp_monotonic([t for t, _ in drone_position_msgs])
+    return min(math.dist(xyz, at(t)) for t, (_, xyz) in zip(_ct, drone_position_msgs))
+
+
 def positions_to_h_series(
     drone_position_msgs: List[Tuple[float, Tuple[float, float, float]]],
     user_position: Tuple[float, float, float],
     r_series: TimeSeries,
+    user_position_msgs: Optional[List[Tuple[float, Tuple[float, float, float]]]] = None,
 ) -> TimeSeries:
     """드론 위치 + 사용자 위치 + r 시계열 → h(x(t)) 시계열.
 
@@ -83,6 +126,8 @@ def positions_to_h_series(
             강제.
         user_position: 사용자 회피 영역 중심 (paper §C 측 *정적* 가정, ADR-0026 D3).
         r_series: TimeSeries — $r(\\tilde c(t))$ 측 시계열 [m].
+        user_position_msgs: 사용자 참 위치 시계열 ``[(t_s, (x, y, z)), ...]`` (ADR-0051
+            D12 교란 trial). 주어지면 user_position 대신 시각별 참 위치를 쓴다.
 
     Returns:
         h(x(t)) TimeSeries — drone_position 측 timestamps + 동일 길이 h values.
@@ -102,10 +147,11 @@ def positions_to_h_series(
         (ct, xyz) for ct, (_, xyz) in zip(_ct, drone_position_msgs)
     ]
 
-    ux, uy, uz = user_position
+    user_at = user_position_lookup(user_position, user_position_msgs)
     timestamps: List[float] = []
     h_values: List[float] = []
     for t, (px, py, pz) in drone_position_msgs:
+        ux, uy, uz = user_at(t)
         dist = math.sqrt((px - ux) ** 2 + (py - uy) ** 2 + (pz - uz) ** 2)
         r = _nearest_value(r_series, t)
         timestamps.append(t)
@@ -150,11 +196,13 @@ def extract_r_from_estimator_reports(
     report_json_strs: List[Tuple[float, str]],
     r_min: float,
     r_max: float,
+    radius_map: str = 'affine',
 ) -> TimeSeries:
     """EstimatorReport JSON 측 c_tilde sample → $r(\\tilde c)$ 시계열.
 
-    $r(\\tilde c) = r_\\text{min} + (1 - \\tilde c)(r_\\text{max} - r_\\text{min})$
-    — B2 modulated baseline. 정적 baseline (B1a=$r_\\text{min}$·B1b=$r_\\text{max}$)
+    $r(\\tilde c) = r_\\text{min} + (1 - \\tilde c)(r_\\text{max} - r_\\text{min})$ (affine, 기본)
+    — B2 modulated baseline. ``radius_map`` 로 다른 단조 사상을 고른다(ADR-0051 D14,
+    scenario_params.radius_maps). 정적 baseline (B1a=$r_\\text{min}$·B1b=$r_\\text{max}$)
     측 별 helper (bag_pipeline.build_r_series_for_baseline, constant r).
 
     *PR #110 review E-11 명시*: 측 EstimatorReport 측 *c_tilde* (rate-limited
@@ -186,7 +234,10 @@ def extract_r_from_estimator_reports(
     if r_min >= r_max:
         raise ValueError(f'r_min < r_max 필요 — got r_min={r_min}, r_max={r_max}')
 
-    delta = r_max - r_min
+    # ADR-0051 D14 — 사상 단일 소스. 무효 이름은 여기서 ValueError.
+    from scenario_params.radius_maps import radius
+    radius_map = radius_map or 'affine'
+    radius(radius_map, 0.0, r_min, r_max)
     timestamps: List[float] = []
     r_values: List[float] = []
     for t, payload in report_json_strs:
@@ -196,7 +247,7 @@ def extract_r_from_estimator_reports(
             raise ValueError(
                 f'c_tilde 측 $[0, 1]$ — got {c_tilde} (timestamp {t})'
             )
-        r = r_min + (1.0 - c_tilde) * delta
+        r = radius(radius_map, c_tilde, r_min, r_max)
         timestamps.append(t)
         r_values.append(r)
 

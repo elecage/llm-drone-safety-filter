@@ -20,12 +20,13 @@ setup(
     zip_safe=True,
     maintainer='LLM_Drone project',
     maintainer_email='elecage@users.noreply.github.com',
-    description='사용자 TF + 회피 영역 RViz 마커.',
+    description='사용자 TF + 회피 영역 RViz 마커 + 사용자 교란 발생기(ADR-0051 D12).',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'user_marker_node = sim_user_marker.user_marker_node:main',
+            'user_motion_node = sim_user_marker.user_motion_node:main',
         ],
     },
 )

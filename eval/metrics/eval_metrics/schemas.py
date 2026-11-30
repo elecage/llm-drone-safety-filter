@@ -7,23 +7,57 @@ trial bag 측 시계열 / event 추출 후 본 schemas 측 dataclass 측 instant
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 
-def clamp_monotonic(timestamps: Sequence[float]) -> Tuple[float, ...]:
+# clamp 로 흡수하는 역전의 상한 [s]. 레코더/전송 jitter 는 sub-ms(2026-07-01 적발 0.3 ms)
+# 라 50 ms 면 충분히 넉넉하다. 이보다 큰 역전은 jitter 가 아니라 시계 계단(Docker VM 정지 →
+# 벽시계 보정, ADR-0051 D9: 실측 약 ±2.03 s)이므로 흡수하지 않고 예외로 올린다.
+MAX_JITTER_REVERSAL_S = 0.05
+
+
+class TimestampReversalError(ValueError):
+    """jitter 상한을 넘는 timestamp 역전 — 시계 계단 의심 (ADR-0051 D9).
+
+    집계기는 이 예외를 trial 단위로 받아 해당 trial 을 'timing_anomaly' 로 명시 제외한다
+    (전체 집계를 멈추지 않는다).
+
+    Attributes:
+        index: 역전이 일어난 sample 위치.
+        magnitude_s: 직전 최댓값 대비 역전 크기 [s].
+    """
+
+    def __init__(self, index: int, magnitude_s: float, limit_s: float) -> None:
+        super().__init__(
+            f'timestamp 역전 {magnitude_s:.3f} s (index {index}) 가 jitter 상한 '
+            f'{limit_s:.3f} s 초과 — 시계 계단 의심(ADR-0051 D9)'
+        )
+        self.index = index
+        self.magnitude_s = magnitude_s
+
+
+def clamp_monotonic(
+    timestamps: Sequence[float],
+    max_reversal_s: Optional[float] = MAX_JITTER_REVERSAL_S,
+) -> Tuple[float, ...]:
     """timestamp 열을 비감소로 단조화 — 역전 sample 을 직전 값으로 clamp.
 
     레코더/전송 jitter(인접 sample 의 sub-ms 역전, ADR-0039 D5) 흡수. 종전엔
     다운스트림(`TimeSeries`·`extract_loop_periods`·`build_drone_position`)이 단조성을
     raise 로 강제해 *단일 trial 의 sub-ms 역전이 전체 집계를 크래시*시켰다(2026-07-01).
-    값 영향 = 해당 segment 간격 0 (sub-ms, metric 무시 가능). magnitude 무관하게
-    순서만 정렬하므로 데이터 손실 없음.
+    값 영향 = 해당 segment 간격 0 (sub-ms, metric 무시 가능).
+
+    단 ``max_reversal_s`` 를 넘는 역전은 흡수하지 않고 ``TimestampReversalError`` 를
+    낸다. 2026-07-01 판은 크기와 무관하게 clamp 해, 2 s 짜리 시계 계단까지 조용히
+    평탄화해 무결성 게이트에서 가렸다(ADR-0051 D9). ``None`` 이면 상한 없음(구 동작).
     """
     out: list = []
     prev = None
-    for t in timestamps:
+    for i, t in enumerate(timestamps):
         t = float(t)
         if prev is not None and t < prev:
+            if max_reversal_s is not None and prev - t > max_reversal_s:
+                raise TimestampReversalError(i, prev - t, max_reversal_s)
             t = prev
         out.append(t)
         prev = t

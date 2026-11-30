@@ -1,6 +1,6 @@
 # docker/
 
-Mac mini M4 (Apple Silicon) 기반 sim host용 Docker 자산. Jetson Orin Nano sustained-compile hardware crash 이슈로 sim host를 Mac mini로 전환 — 자세한 동기는 [ADR-0007](../docs/handover/decisions/0007-sim-host-macmini.md).
+Mac mini M4 (Apple Silicon) 기반 sim host용 Docker 자산. Jetson Orin Nano sustained-compile hardware crash 이슈로 sim host를 Mac mini로 전환 — 자세한 동기는 [ADR-0007](../docs/handover/decisions/0007-sim-host-sim-host.md).
 
 ## 무엇이 들어 있나
 

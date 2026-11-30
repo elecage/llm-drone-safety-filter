@@ -20,6 +20,7 @@
 # 사용:
 #   nohup bash scripts/run_isolation_buffer.sh > /tmp/isolation_buf.log 2>&1 &   # 최초/재개
 #   BUILD= bash scripts/run_isolation_buffer.sh                                   # 빌드 생략 재개
+echo "ERROR: run_isolation_buffer.sh 는 ADR-0050 고정 제동 버퍼 실험 기록이다 — ADR-0051 D25(반경 비례 버퍼) 이후 실행하지 않는다." >&2; exit 2
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export PATH=/usr/local/bin:/opt/homebrew/bin:$PATH

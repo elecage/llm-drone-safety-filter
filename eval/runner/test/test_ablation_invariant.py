@@ -22,7 +22,7 @@ from eval_runner.grid import (
     default_fault_scenario_paths,
     generate_trial_grid,
 )
-from eval_runner.schemas import VALID_SCENARIO_IDS, TrialSpec
+from eval_runner.schemas import DEFAULT_GRID_SCENARIO_IDS, TrialSpec
 
 
 @pytest.fixture(scope='module')
@@ -49,7 +49,7 @@ def _first_fault_yaml(paths: list[Path]) -> Path:
 @pytest.fixture(scope='module')
 def full_grid(fault_paths: list[Path]) -> list[TrialSpec]:
     return generate_trial_grid(
-        scenarios=list(VALID_SCENARIO_IDS),
+        scenarios=list(DEFAULT_GRID_SCENARIO_IDS),
         baseline_modes=list(BaselineMode),
         fault_scenario_paths=fault_paths,
         n_episodes=10,
@@ -76,11 +76,11 @@ class TestFullGridInvariant:
     def test_default_grid_cell_count(
         self, full_grid: list[TrialSpec]
     ) -> None:
-        """default 격자 = 2 시나리오 × 5 fault × 10 episode = 100 cell (ADR-0039 거실 S5/S6).
-        각 cell 측 6 baseline → 600 trial.
+        """default 격자 = 2 시나리오 × 6 fault × 10 episode = 120 cell (ADR-0039 거실 S5/S6).
+        각 cell 측 6 baseline → 720 trial (ADR-0051 결함 채널 정합 점검 — 방향 혼동 변형 추가로 fault 6).
         """
-        assert cell_count(full_grid) == 100
-        assert len(full_grid) == 100 * 6
+        assert cell_count(full_grid) == 120
+        assert len(full_grid) == 120 * 6
 
 
 class TestSmallGridInvariant:
@@ -183,11 +183,11 @@ class TestCellCount:
         assert cell_count([]) == 0
 
     def test_subset_cell_count(self, fault_paths: list[Path]) -> None:
-        """2 시나리오 × 5 fault × 3 episode = 30 cell."""
+        """2 시나리오 × 6 fault × 3 episode = 36 cell."""
         grid = generate_trial_grid(
             scenarios=['S5', 'S6'],
             baseline_modes=list(BaselineMode),
             fault_scenario_paths=fault_paths,
             n_episodes=3,
         )
-        assert cell_count(grid) == 2 * 5 * 3  # = 30
+        assert cell_count(grid) == 2 * 6 * 3  # = 36

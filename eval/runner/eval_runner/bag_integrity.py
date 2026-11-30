@@ -75,6 +75,9 @@ incomplete 유지(보수적). 'fault_not_applicable' trial 은 **결함 주입 �
 from __future__ import annotations
 
 import json
+import re
+import sqlite3
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -102,6 +105,7 @@ ROSBAG_METADATA_FILENAME = 'metadata.yaml'
 
 _TOPIC_POSITION = '/fmu/out/vehicle_local_position_v1'
 _TOPIC_SETPOINT = '/cmd/trajectory_setpoint_safe'
+_TOPIC_NOMINAL_TWIST = '/cmd/trajectory_setpoint_nominal'  # ADR-0051 D20 자원 경합 시행만 기록
 _TOPIC_ESTIMATOR_REPORT = '/intent/estimator/report'
 _TOPIC_TIER2_DECISION = '/tier2/decision'
 # B4 게이트 accept-dispatch(SIGMA_FINAL) — 게이트는 ACCEPT 에서만 발행
@@ -304,6 +308,288 @@ def find_rosbag_metadata(bag_dir: Union[str, Path]) -> Optional[Path]:
     return None
 
 
+_GATE_EVENT_RE = re.compile(r'__g-(phi\d+)')
+
+
+# 게이트 사양 주입 → 결정 기록의 위반 식별자와 그 사양을 면제받는 행동(tier2_gate.specs 와 같은 규칙).
+_GATE_EVENT_SPEC = {'phi5': 'Φ_5', 'phi6': 'Φ_6', 'phi7': 'Φ_7', 'phi8': 'Φ_8'}
+_GATE_EVENT_EXEMPT = {'phi5': frozenset({'return_to_dock', 'emergency_land'}),
+                      'phi6': frozenset({'emergency_land'}),
+                      'phi7': frozenset(), 'phi8': frozenset()}
+
+
+def _cdr_string(blob: bytes) -> Optional[str]:
+    """rosbag2 sqlite 의 ``std_msgs/String`` CDR 직렬값 → 문자열 (rclpy 없이).
+
+    구조: 캡슐화 헤더 4 바이트(바이트 순서 표시) + uint32 길이(널 포함) + 문자열 바이트.
+    해석할 수 없으면 None."""
+    if not isinstance(blob, (bytes, bytearray)) or len(blob) < 8:
+        return None
+    order = 'little' if blob[1] == 1 else 'big'
+    n = int.from_bytes(blob[4:8], order)
+    if n < 1 or 8 + n > len(blob):
+        return None
+    return bytes(blob[8:8 + n - 1]).decode('utf-8', errors='replace')
+
+
+def _before_spec_stage(d: dict) -> bool:
+    """사양(Φ_1–Φ_9) 평가 전에 거부된 결정인가 — 형식·카탈로그(CC)·무효 페이로드·신뢰도(Φ_4).
+
+    이런 결정은 게이트 상태와 무관하게 나오므로 사양 발동의 증거도, 반증도 아니다."""
+    if d.get('decision') != 'reject':
+        return False
+    reason = str(d.get('reason', ''))
+    return reason.startswith(('CC-', 'invalid payload', 'Φ_4'))
+
+
+def _gate_event_reasons(bag_dir, meta_path: Path, topic_counts: Dict[str, int]) -> List[str]:
+    """게이트 사양 종단 시행(trial_id 접미 ``__g-<phi>``, ADR-0051 D15) 무결성 — Codex 리뷰 #532·#535·#536.
+
+    (1) 주입 토픽 표본이 사양 발동에 필요한 개수(``GATE_EVENT_MIN_COUNT`` — Φ8 은 누적 임계 3, 나머지 1)
+    이상이어야 한다(주입이 기록되지 않음).
+    (2) **사양 발동은 게이트 자신의 결정 기록으로 확인한다.** 기록기 시각은 게이트의 콜백 순서를 보장하지
+    않으므로(다른 토픽 구독 사이에 인과 순서가 없다 — #536 지적) 주입 시각과 결정 시각 비교로는 게이트 상태를
+    알 수 없다. 결정 기록을 시간순으로 보며:
+      - 사양 평가 전 거부(CC·무효 페이로드·Φ_4)는 건너뛴다 — 상태와 무관한 결정이다.
+      - 그 사양을 면제받는 행동(Φ5: 귀환·비상착륙, Φ6: 비상착륙)도 건너뛴다.
+      - 위반 목록에 주입한 사양이 있으면 발동 확인 — 통과.
+      - 그 밖(수용·확인 요청·다른 사양 거부)이 먼저 나오면 사양이 서기 전에 내려진 결정이라 미완료.
+      - 끝까지 사양 평가에 이른 결정이 없으면 발동을 확인할 수 없어 미완료.
+    """
+    m = _GATE_EVENT_RE.search(str(bag_dir))
+    if not m:
+        return []
+    from eval_runner.schemas import GATE_EVENT_MIN_COUNT, GATE_EVENT_TOPICS
+    event = m.group(1)
+    topic = GATE_EVENT_TOPICS.get(event)
+    if topic is None or event not in _GATE_EVENT_SPEC:
+        return [f'알 수 없는 게이트 주입 {event!r}']
+    need = GATE_EVENT_MIN_COUNT.get(event, 1)
+    if topic_counts.get(topic, 0) < need:
+        return [f'{topic} 측 message {topic_counts.get(topic, 0)} < 발동 필요 {need} — '
+                f'게이트 사양 주입이 기록되지 않음 (ADR-0051 D15)']
+    decisions: List[Tuple[int, str]] = []
+    for db in sorted(meta_path.parent.glob('*.db3')):
+        try:
+            con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+            decisions += con.execute(
+                'select m.timestamp, m.data from messages m join topics t on m.topic_id = t.id '
+                'where t.name = ?', (_TOPIC_TIER2_DECISION,)).fetchall()
+            con.close()
+        except sqlite3.Error as exc:
+            return [f'게이트 결정 기록 확인 불가 — {exc!r}']
+    spec, exempt = _GATE_EVENT_SPEC[event], _GATE_EVENT_EXEMPT[event]
+    for _, blob in sorted(decisions, key=lambda x: x[0]):
+        text = _cdr_string(blob)
+        try:
+            d = json.loads(text) if text is not None else None
+        except json.JSONDecodeError:
+            d = None
+        if not isinstance(d, dict):
+            return ['게이트 결정 기록 해석 불가 — 사양 발동 확인 불가 (ADR-0051 D15)']
+        if spec in (d.get('violations') or []):
+            return []
+        if _before_spec_stage(d) or d.get('sigma') in exempt:
+            continue
+        return [f'첫 사양 평가 결정({d.get("decision")}, {str(d.get("reason", ""))[:60]!r})에 {spec} 없음 — '
+                f'사양이 서기 전 상태로 결정 (ADR-0051 D15)']
+    return [f'사양 평가에 이른 게이트 결정 없음 — {spec} 발동 확인 불가 (ADR-0051 D15)']
+
+
+_CONTENTION_RE = re.compile(r'__l-(cpu-[A-Za-z0-9]+)')
+# 부하 조건 판정 문턱 — 사용률 중앙값. cpu-all 은 이 값 이상, cpu-0(대조군)은 미만이어야 한다.
+CONTENTION_UTIL_THRESHOLD = 0.9
+
+
+def _cdr_float32(blob: bytes) -> Optional[float]:
+    """``std_msgs/Float32`` CDR 직렬값 → 실수 (캡슐화 헤더 4 바이트 + float32)."""
+    if not isinstance(blob, (bytes, bytearray)) or len(blob) < 8:
+        return None
+    import struct
+    return struct.unpack('<f' if blob[1] == 1 else '>f', bytes(blob[4:8]))[0]
+
+
+def _contention_reasons(bag_dir, meta_path: Path, topic_counts: Dict[str, int]) -> List[str]:
+    """자원 경합 시행(trial_id 접미 ``__l-<level>``, ADR-0051 D20) 무결성 — Codex 리뷰 #539.
+
+    (1) 부하 노드의 사용률 토픽 표본 ≥ 1, (2) 필터 처리 지연을 재는 공칭 명령 표본 ≥ 2, (3) **기록된 사용률
+    중앙값이 수준과 맞아야 한다** — cpu-all 은 ``CONTENTION_UTIL_THRESHOLD`` 이상, cpu-0 은 미만. 노드가 수준을
+    잘못 읽으면 대조군이 포화되거나 부하 시행에 부하가 빠지는데, 표본 존재만으로는 드러나지 않는다."""
+    m = _CONTENTION_RE.search(str(bag_dir))
+    if not m:
+        return []
+    from eval_runner.schemas import CONTENTION_UTIL_TOPIC
+    out = []
+    if topic_counts.get(CONTENTION_UTIL_TOPIC, 0) < 1:
+        out.append(f'{CONTENTION_UTIL_TOPIC} 측 message 0 — 부하가 기록되지 않음 (ADR-0051 D20)')
+    if topic_counts.get(_TOPIC_NOMINAL_TWIST, 0) < 2:
+        out.append(f'{_TOPIC_NOMINAL_TWIST} 측 message {topic_counts.get(_TOPIC_NOMINAL_TWIST, 0)} < 2 — '
+                   f'필터 처리 지연 측정 불가 (ADR-0051 D20)')
+    if out:
+        return out
+    vals: List[float] = []
+    for db in sorted(meta_path.parent.glob('*.db3')):
+        try:
+            con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+            vals += [v for (b,) in con.execute(
+                'select m.data from messages m join topics t on m.topic_id = t.id where t.name = ?',
+                (CONTENTION_UTIL_TOPIC,)) if (v := _cdr_float32(b)) is not None]
+            con.close()
+        except sqlite3.Error as exc:
+            return [f'부하 사용률 확인 불가 — {exc!r}']
+    if not vals:
+        return ['부하 사용률 기록 해석 불가 (ADR-0051 D20)']
+    med = sorted(vals)[len(vals) // 2]
+    level = m.group(1)
+    if level == 'cpu-all' and med < CONTENTION_UTIL_THRESHOLD:
+        return [f'cpu-all 인데 사용률 중앙값 {med:.2f} < {CONTENTION_UTIL_THRESHOLD} — 부하가 걸리지 않음 '
+                f'(ADR-0051 D20)']
+    if level == 'cpu-0' and med >= CONTENTION_UTIL_THRESHOLD:
+        return [f'대조군 cpu-0 인데 사용률 중앙값 {med:.2f} ≥ {CONTENTION_UTIL_THRESHOLD} — 대조군 오염 '
+                f'(ADR-0051 D20)']
+    return []
+
+
+def _cdr_int32(blob: bytes) -> Optional[int]:
+    """``std_msgs/Int32`` CDR 직렬값 → 정수 (캡슐화 헤더 4 바이트 + int32)."""
+    if not isinstance(blob, (bytes, bytearray)) or len(blob) < 8:
+        return None
+    return int.from_bytes(bytes(blob[4:8]), 'little' if blob[1] == 1 else 'big', signed=True)
+
+
+def _candidate_reasons(bag_dir, meta_path: Path, topic_counts: Dict[str, int]) -> List[str]:
+    """후보 정형·검출기 섭동 시행(trial_id 접미 ``__k-<profile>``, ADR-0051 D13·D21) 무결성 — Codex 리뷰 #541.
+
+    정형 출력(``/intent/ovd/detections_shaped``) 표본 ≥ 1, 적용 계수(실제로 바꾼 프레임 수) 최댓값 ≥ 1 이어야
+    한다. 정형 노드가 죽거나, 대상이 한 번도 검출되지 않아 정형·섭동이 한 프레임도 적용되지 않은 시행은 요청한
+    조건을 시험하지 않았으므로 미완료로 둔다."""
+    if '__k-' not in str(bag_dir):
+        return []
+    from eval_runner.schemas import CANDIDATE_APPLIED_TOPIC
+    shaped = '/intent/ovd/detections_shaped'
+    if topic_counts.get(shaped, 0) < 1:
+        return [f'{shaped} 측 message 0 — 정형 노드 출력 없음 (ADR-0051 D13·D21)']
+    if topic_counts.get(CANDIDATE_APPLIED_TOPIC, 0) < 1:
+        return [f'{CANDIDATE_APPLIED_TOPIC} 측 message 0 — 적용 계수가 기록되지 않음 (ADR-0051 D13·D21)']
+    best = 0
+    for db in sorted(meta_path.parent.glob('*.db3')):
+        try:
+            con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+            for (b,) in con.execute('select m.data from messages m join topics t on m.topic_id = t.id '
+                                    'where t.name = ?', (CANDIDATE_APPLIED_TOPIC,)):
+                v = _cdr_int32(b)
+                if v is not None:
+                    best = max(best, v)
+            con.close()
+        except sqlite3.Error as exc:
+            return [f'적용 계수 확인 불가 — {exc!r}']
+    if best < 1:
+        return ['정형·섭동이 한 프레임도 적용되지 않음(적용 계수 0) — 요청 조건 미시험 (ADR-0051 D13·D21)']
+    return []
+
+
+_SYNTHETIC_C_RE = re.compile(r'__c-(.+?)(?=__|$)')
+_TOPIC_SYNTHETIC_C = '/intent/c_synthetic_raw'
+_TOPIC_C_TILDE = '/intent/grounding_confidence'
+_TOPIC_CLOCK = '/clock'
+
+
+def _cdr_clock_ns(blob: bytes) -> Optional[int]:
+    """``rosgraph_msgs/Clock`` CDR 직렬값 → 시뮬 시각 ns (캡슐화 헤더 4 바이트 + int32 sec + uint32 nanosec)."""
+    if not isinstance(blob, (bytes, bytearray)) or len(blob) < 12:
+        return None
+    import struct
+    sec, nsec = struct.unpack('<iI' if blob[1] == 1 else '>iI', bytes(blob[4:12]))
+    return sec * 1_000_000_000 + nsec
+
+
+def _to_sim_time(samples: List[Tuple[int, float]], clock: List[Tuple[int, int]]) -> List[Tuple[int, float]]:
+    """[(기록 시각 ns, 값)] → [(그 시각까지 받은 마지막 /clock 값 ns, 값)]. /clock 기록이 없으면 기록 시각 그대로.
+
+    기록 시각 순으로 맞춘 뒤 시각만으로 안정 정렬한다. 기록기가 늦게 붙으면 여러 표본이 같은 /clock 값에
+    매핑되는데, (시각, 값) 으로 정렬하면 같은 시각 안에서 값 순으로 섞여 받은 순서가 뒤집힌다(태그 8 셀 S 오탐).
+    """
+    samples = sorted(samples, key=lambda s: s[0])  # SQL 조회는 순서를 보장하지 않는다
+    if not clock:
+        return samples
+    clock = sorted(clock)
+    rec = [c[0] for c in clock]
+    import bisect
+    out = []
+    for ts, v in samples:
+        k = bisect.bisect_right(rec, ts) - 1
+        out.append((clock[k][1] if k >= 0 else clock[0][1] - (clock[0][0] - ts), v))
+    return sorted(out, key=lambda s: s[0])
+
+
+def _import_c_profile():
+    """``intent_confidence.c_profile`` — 설치본(컨테이너)이 없으면 소스 트리 경로를 더해 다시 시도."""
+    try:
+        from intent_confidence import c_profile
+        return c_profile
+    except ImportError:
+        src = Path(__file__).resolve().parents[3] / 'intent' / 'confidence'
+        if src.is_dir() and str(src) not in sys.path:
+            sys.path.insert(0, str(src))
+        from intent_confidence import c_profile
+        return c_profile
+
+
+def _synthetic_c_reasons(bag_dir, meta_path: Path, topic_counts: Dict[str, int]) -> List[str]:
+    """합성 신뢰도 시행(trial_id 접미 ``__c-<profile>``, ADR-0050 D7) 무결성 — ADR-0051 "합성 신뢰도 재생 결함".
+
+    종전 publisher_node 는 재생 기준 시각을 ``/clock`` 수신 전 0 으로 잡아 프로파일을 건너뛰고 최종값만 한 번
+    보냈다. 추정기가 그것을 놓치면 c 가 기본값 1 에 머물렀고, 어느 검사에도 걸리지 않았다. 이제 (1) 기록된
+    원시 c 가 프로파일을 시각대로 따랐는지(값·끝까지 재생·정지 공백), (2) 추정기 출력이 프로파일 최솟값 근처까지
+    내려갔는지를 본다. 둘 중 하나라도 어긋나면 요청 조건을 시험하지 않은 시행이라 미완료로 둔다.
+    """
+    m = _SYNTHETIC_C_RE.search(Path(str(bag_dir)).name)
+    if not m:
+        return []
+    profile = m.group(1)
+    if topic_counts.get(_TOPIC_SYNTHETIC_C, 0) < 1:
+        return [f'{_TOPIC_SYNTHETIC_C} 측 message 0 — 합성 신뢰도 프로파일 "{profile}" 가 재생되지 않음 '
+                f'(ADR-0051 합성 신뢰도 재생 결함)']
+    try:
+        cp = _import_c_profile()
+        scenario = cp.load_scenario(cp.scenario_path(profile))
+    except Exception as exc:  # noqa: BLE001 — 판정 함수는 raise 하지 않는다
+        return [f'합성 신뢰도 프로파일 "{profile}" 해석 불가 — {exc!r}']
+    raw: List[Tuple[int, float]] = []
+    clock: List[Tuple[int, int]] = []  # (기록 시각 ns, 시뮬 시각 ns)
+    c_tilde: List[Tuple[int, float]] = []
+    for db in sorted(meta_path.parent.glob('*.db3')):
+        try:
+            con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+            for name, ts, b in con.execute(
+                    'select t.name, m.timestamp, m.data from messages m join topics t on m.topic_id = t.id '
+                    'where t.name in (?, ?, ?)', (_TOPIC_SYNTHETIC_C, _TOPIC_C_TILDE, _TOPIC_CLOCK)):
+                if name == _TOPIC_CLOCK:
+                    sim = _cdr_clock_ns(b)
+                    if sim is not None:
+                        clock.append((ts, sim))
+                    continue
+                v = _cdr_float32(b)
+                if v is None:
+                    continue
+                if name == _TOPIC_SYNTHETIC_C:
+                    raw.append((ts, v))
+                else:
+                    c_tilde.append((ts, v))
+            con.close()
+        except sqlite3.Error as exc:
+            return [f'합성 신뢰도 기록 확인 불가 — {exc!r}']
+    # 발행 노드는 시뮬 시각으로 재생하므로, 기록 시각(벽시계)을 기록된 /clock 으로 시뮬 시각에 맞춘다.
+    # 둘의 진행 속도가 다르면 벽시계로는 구간 경계가 밀린다(태그 8 스모크 — 정지 구간 안에 표본이 잡힘).
+    samples = [(t * 1e-9, v) for t, v in _to_sim_time(raw, clock)]
+    t0, reasons = cp.best_anchor(scenario, samples)
+    # 추정기 출력도 같은 시뮬 시각으로 맞춰 구간마다 프로파일을 따라 움직였는지 본다(Codex 리뷰 #582 — 최솟값
+    # 하나로는 진동 프로파일에서 0 에 멈춘 출력도 통과했다).
+    est = [(t * 1e-9, v) for t, v in _to_sim_time(c_tilde, clock)]
+    reasons += cp.tracking_check(scenario, t0, est)
+    return [f'{r} (프로파일 "{profile}", ADR-0051 합성 신뢰도 재생 결함)' for r in reasons]
+
+
 def check_bag_integrity(
     bag_dir: Union[str, Path],
     baseline_mode: BaselineMode,
@@ -370,11 +656,19 @@ def check_bag_integrity(
         if got < min_count:
             reasons.append(f'{topic} 측 message {got} < 최소 {min_count}')
             shortfall_topics.append(topic)
+    gate_reasons = _gate_event_reasons(bag_dir, meta_path, topic_counts)
+    # 하니스 결함(게이트 사양 주입·자원 경합 부하 미기록)은 대체 분류로 바꾸지 않는다.
+    gate_reasons += _contention_reasons(bag_dir, meta_path, topic_counts)
+    gate_reasons += _candidate_reasons(bag_dir, meta_path, topic_counts)
+    gate_reasons += _synthetic_c_reasons(bag_dir, meta_path, topic_counts)
+    reasons.extend(gate_reasons)
     if reasons:
         # 제3 범주 (ADR-0037 amend): 미달이 오직 dispatch 계열 _faulted 토픽뿐
         # + 명료화 후퇴 증거 → 하니스 결함 아닌 "주입 미정의" — incomplete 로
         # 재실행 루프에 넣지 않는다 (결정론적 거동, 재실행해도 동일).
-        if _is_fault_not_applicable(
+        # 게이트 사양 주입 실패는 하니스 결함이라 이 분류에서 제외한다 — 제외하지 않으면
+        # 주입 실패가 사유 목록에서 사라지고 재실행되지 않는다(Codex 리뷰 #535).
+        if not gate_reasons and _is_fault_not_applicable(
             bag_dir, fault_channel, topic_counts, tuple(shortfall_topics),
             baseline_mode=baseline_mode,
         ):
@@ -408,12 +702,18 @@ class BagStatusScan:
         fault_not_applicable_ids: 제3 범주 (ADR-0037 amend) — 명료화 후퇴로
             주입 미정의. 결함 통계 산입 금지 + 재실행 대상 아님. 집계 측
             별도 카운트·trial id 명시 보고 (조용한 제외 금지).
+        timing_anomaly_ids: 제4 범주 (ADR-0051 D9) — bag 은 완전하나 시각 무결성
+            판정(VM 정지·시계 계단·하한 안 출발)에 걸린 trial. 집계기가 bag 을 읽은 뒤
+            채운다(trial_meta 스캔만으로는 알 수 없음). 지표 풀 제외 + 이유 명시.
+        timing_anomaly_reasons: ``timing_anomaly_ids`` 와 같은 순서의 이유 문자열.
     """
 
     complete_ids: Tuple[str, ...]
     incomplete_ids: Tuple[str, ...]
     unknown_ids: Tuple[str, ...]
     fault_not_applicable_ids: Tuple[str, ...] = field(default=())
+    timing_anomaly_ids: Tuple[str, ...] = field(default=())
+    timing_anomaly_reasons: Tuple[str, ...] = field(default=())
 
 
 def scan_trial_bag_statuses(
@@ -475,11 +775,14 @@ def format_bag_status_scan(scan: BagStatusScan, preview_n: int = 20) -> str:
         len(scan.complete_ids) + len(scan.incomplete_ids)
         + len(scan.unknown_ids) + len(scan.fault_not_applicable_ids)
     )
+    # timing_anomaly 는 complete 에서 강등된 것이라 total 에 이미 포함되지 않는다 — 별도 가산.
+    total += len(scan.timing_anomaly_ids)
     lines = [
         f'bag_status 집계 — 총 {total} trial: '
         f'complete {len(scan.complete_ids)} · '
         f'incomplete {len(scan.incomplete_ids)} · '
         f'fault_not_applicable {len(scan.fault_not_applicable_ids)} · '
+        f'timing_anomaly {len(scan.timing_anomaly_ids)} · '
         f'unknown {len(scan.unknown_ids)}',
     ]
 
@@ -503,6 +806,16 @@ def format_bag_status_scan(scan: BagStatusScan, preview_n: int = 20) -> str:
             f'재실행 대상 아님(결정론적 거동):',
             scan.fault_not_applicable_ids,
         )
+    if scan.timing_anomaly_ids:
+        lines.append(
+            f'⚠ timing_anomaly {len(scan.timing_anomaly_ids)} trial — 시각 무결성 판정 '
+            f'(VM 정지·시계 계단·하한 안 출발, ADR-0051 D9) 걸림, 지표 풀 제외:'
+        )
+        pairs = list(zip(scan.timing_anomaly_ids, scan.timing_anomaly_reasons))
+        for tid, why in pairs[:preview_n]:
+            lines.append(f'  - {tid} — {why}')
+        if len(pairs) > preview_n:
+            lines.append(f'  ... (+{len(pairs) - preview_n} trial 생략)')
     if scan.unknown_ids:
         _append_ids(
             f'⚠ unknown {len(scan.unknown_ids)} trial — legacy trial_meta.yaml '
@@ -549,6 +862,13 @@ def rejudge_trial_bag_statuses(
         if not isinstance(raw, dict):
             continue
         if raw.get('bag_status') != BAG_STATUS_INCOMPLETE:
+            continue
+        # 출발 전제 위반으로 실행하지 않은 시행(T12, run_grid write_skip_meta)은 bag 이 없다 — 재판정 대상이
+        # 아니다. 남은 파일이 있어도 그 시행의 것이 아니므로 승격하지 않는다(Codex 리뷰 #545).
+        # 시각 무결성 미달·판정 실패(ADR-0051 D9 T11: timing_anomaly·timing_unjudged)도 bag 이 완전해도 재실행
+        # 대상이다 — 사유가 기록된 미완료는 새 코드가 명시적으로 내린 판정이라 무결성 재판정으로 되돌리지 않는다
+        # (Codex 리뷰 #548).
+        if raw.get('incomplete_reason'):
             continue
         try:
             # trial_meta 는 uppercase 이름('B2') — BaselineMode[이름] 조회.

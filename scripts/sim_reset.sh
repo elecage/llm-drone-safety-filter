@@ -32,7 +32,8 @@
 # 환경변수:
 #   SCENARIO=livingroom (default) | yard   — T1 SITL wrapper + gz world 선택.
 #   CONTAINER_NAME=llmdrone-sim            — gz unpause·폴링 docker exec 대상.
-#   RESET_TIMEOUT=60                       — 재연결·ACTIVE 대기 상한 [s].
+#   RESET_TIMEOUT=120                      — 재연결·ACTIVE 대기 상한 [s]. g1 이 지상 EKF 고도 안정
+#                                            (최대 45 s) 뒤 무장하므로 60 → 120 (ADR-0051 "home 고도 오프셋").
 #   POLL_INTERVAL=2                        — 폴링 간격 [s].
 #   SITL_BOOT_TIMEOUT=50                   — gz world-ready 1회 시도 대기 상한 [s].
 #   SITL_MAX_ATTEMPTS=3                    — SITL 재기동 재시도 횟수 (race 흡수).
@@ -46,7 +47,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONTAINER="${CONTAINER_NAME:-llmdrone-sim}"
 PX4_DIR="${PX4_DIR:-$HOME/PX4-Autopilot}"
 SCENARIO="${SCENARIO:-livingroom}"
-RESET_TIMEOUT="${RESET_TIMEOUT:-60}"
+RESET_TIMEOUT="${RESET_TIMEOUT:-120}"
 POLL_INTERVAL="${POLL_INTERVAL:-2}"
 RESET_LOG="${RESET_LOG:-/tmp/sim_reset_sitl.log}"
 SITL_BOOT_TIMEOUT="${SITL_BOOT_TIMEOUT:-50}"   # gz world-ready 대기 상한 [s].

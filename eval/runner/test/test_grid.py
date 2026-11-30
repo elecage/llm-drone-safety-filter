@@ -18,7 +18,7 @@ from eval_runner.grid import (
     resolve_fault_scenario_paths,
     track_b_fault_scenario_paths,
 )
-from eval_runner.schemas import VALID_SCENARIO_IDS, TrialSpec
+from eval_runner.schemas import DEFAULT_GRID_SCENARIO_IDS, VALID_SCENARIO_IDS, TrialSpec
 
 
 # 본 test module 측 fault_scenario_paths 의존 — eval/faults/scenarios/ 측 5
@@ -40,10 +40,10 @@ class TestBaselineHelpers:
 
 
 class TestDefaultFaultScenarioPaths:
-    def test_returns_five_yaml(self) -> None:
-        """ADR-0025 D5 #5a 잠금 — 5 fault YAML (none + 4 channel) 정합."""
+    def test_returns_six_yaml(self) -> None:
+        """ADR-0025 D5 #5a 5 YAML(none + 4 channel) + 환각 방향 혼동 1 (ADR-0051 결함 채널 정합 점검 — 방향 혼동 변형 추가로 fault 6)."""
         paths = default_fault_scenario_paths()
-        assert len(paths) == 5
+        assert len(paths) == 6
 
     def test_sorted_deterministic(self) -> None:
         """deterministic enumeration 측 sorted 보장."""
@@ -59,17 +59,17 @@ class TestDefaultFaultScenarioPaths:
 
 
 class TestGridDimensions:
-    def test_default_adr0025_grid_600_trial(
+    def test_default_adr0025_grid_720_trial(
         self, fault_paths: list[Path]
     ) -> None:
-        """ADR-0025 D3 + ADR-0039 D2 격자 = 2 × 6 × 5 × 10 = 600 trial (거실 S5/S6)."""
+        """ADR-0025 D3 + ADR-0039 D2 기본 격자 = 2 × 6 × 6 × 10 = 720 trial (거실 S5/S6) (ADR-0051 결함 채널 정합 점검 — 방향 혼동 변형 추가로 fault 6)."""
         grid = generate_trial_grid(
-            scenarios=list(VALID_SCENARIO_IDS),
+            scenarios=list(DEFAULT_GRID_SCENARIO_IDS),
             baseline_modes=list(BaselineMode),
             fault_scenario_paths=fault_paths,
             n_episodes=10,
         )
-        assert len(grid) == 600
+        assert len(grid) == 720
 
     def test_dimensions_product(self, fault_paths: list[Path]) -> None:
         """격자 = |S| × |B| × |F| × N 정확히 만족."""
@@ -81,7 +81,7 @@ class TestGridDimensions:
             fault_scenario_paths=fault_paths,
             n_episodes=3,
         )
-        assert len(grid) == 2 * 3 * 5 * 3  # = 90
+        assert len(grid) == 2 * 3 * 6 * 3  # = 108
 
     def test_all_scenarios_present(self, fault_paths: list[Path]) -> None:
         grid = generate_trial_grid(
@@ -256,10 +256,10 @@ class TestTrackBFaultScenarios:
         assert 'hallucination_position_worst_user_direct.yaml' in names
 
     def test_broad_default_excludes_track_b(self) -> None:
-        """넓은 격자 default 는 track_b 미포함(5종 불변)."""
+        """넓은 격자 default 는 track_b 미포함(6종 — 결함 채널 정합 점검의 방향 혼동 추가)."""
         broad = {p.name for p in default_fault_scenario_paths()}
         assert 'hallucination_position_worst_user_direct.yaml' not in broad
-        assert len(broad) == 5
+        assert len(broad) == 6
 
     def test_resolve_finds_track_b_name(self) -> None:
         resolved = resolve_fault_scenario_paths(

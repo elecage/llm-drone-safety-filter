@@ -24,11 +24,12 @@ import json
 from typing import Any
 
 import rclpy
+from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Bool, Empty, Float32, Float32MultiArray, String
 
-from tier2_gate.catalog import Geofence
+from tier2_gate.catalog import Geofence, normalize_theta
 from tier2_gate.gate import Decision, gate, select_confidence
 from tier2_gate.state import GateSession
 from tier2_gate.thresholds import DEFAULT, Thresholds
@@ -69,6 +70,9 @@ class Tier2GateNode(Node):
         # c 미수신(첫 메시지 전 startup 창) fallback. estimator 가 10Hz 로 곧 발행하므로
         # 짧은 창에만 적용 — 시스템 fail-active 정책(신뢰도 부재=초기 1.0) 정합.
         self.declare_parameter('default_confidence', 1.0)
+        # 실행 계층(sigma_bridge)의 목표 지점 — INSPECT 종료 판정 기준(ADR-0051 §미결 5 (나)).
+        # 빈 문자열이면 구독하지 않는다(종전 동작: 객체 좌표 target_poses 로 판정).
+        self.declare_parameter('viewpoint_topic', '/intent/target_waypoint')
 
         self._geofence = Geofence(
             xmin=float(self.get_parameter('geofence_xmin').value),
@@ -149,6 +153,11 @@ class Tier2GateNode(Node):
         self.create_subscription(
             Bool, '/tier1/state/active', self._on_tier1, reliable,
         )
+        viewpoint_topic = str(self.get_parameter('viewpoint_topic').value)
+        if viewpoint_topic:
+            self.create_subscription(
+                PoseStamped, viewpoint_topic, self._on_viewpoint, reliable,
+            )
 
         # ---- Progress timer ----
         hz = float(self.get_parameter('progress_check_hz').value)
@@ -174,7 +183,7 @@ class Tier2GateNode(Node):
             theta = payload.get('theta', {})
             if not isinstance(theta, dict):
                 raise ValueError('theta must be object')
-            theta = _normalize_theta(theta)
+            theta = normalize_theta(theta)
             # c 출처 우선순위 = estimator(_latest_c) > payload 'c' > default
             # (select_confidence 순수 함수 — 우선순위 근거·세션 52 결함 정정은 거기
             # docstring 참조). float(payload['c']) 예외는 아래 except 가 reject 처리.
@@ -189,6 +198,7 @@ class Tier2GateNode(Node):
 
         now = self._now()
         gs = self._session.to_gate_state(now=now)
+        activity_before = self._session.activity
         result = gate(
             sigma, theta, c,
             sigma_prev=self._session.sigma_prev,
@@ -211,13 +221,15 @@ class Tier2GateNode(Node):
 
         self._publish_decision(
             result.decision.value, result.reason, list(result.violations),
-            sigma, theta, c,
+            sigma, theta, c, activity=activity_before.name,
         )
 
     def _publish_decision(
         self, decision: str, reason: str, violations: list,
-        sigma: Any, theta: Any, c: Any,
+        sigma: Any, theta: Any, c: Any, activity: str | None = None,
     ) -> None:
+        # activity = 결정 시점(전이 전) 게이트 활동 상태 — Φ10 의 진행 중 조건(C3–C7)을 bag 에서 재구성 없이
+        # 확인하는 기록(ADR-0051 §미결 5 (나) 스모크). 결정 함수 입력과 같은 값이며 동작에는 쓰지 않는다.
         payload = json.dumps({
             'decision': decision,
             'reason': reason,
@@ -225,6 +237,7 @@ class Tier2GateNode(Node):
             'sigma': sigma,
             'theta': theta,
             'c': c,
+            'activity': activity,
         })
         self._pub_decision.publish(String(data=payload))
 
@@ -248,6 +261,10 @@ class Tier2GateNode(Node):
             self._session.drone_pos_enu = (
                 float(msg.data[0]), float(msg.data[1]), float(msg.data[2])
             )
+
+    def _on_viewpoint(self, msg: PoseStamped) -> None:
+        p = msg.pose.position
+        self._session.viewpoint_enu = (float(p.x), float(p.y), float(p.z))
 
     def _on_battery(self, msg: Float32) -> None:
         self._session.battery_pct = float(msg.data)
@@ -275,14 +292,6 @@ class Tier2GateNode(Node):
     def _now(self) -> float:
         """ROS clock 의 현 시각 [s] — `time.monotonic()` 미사용."""
         return self.get_clock().now().nanoseconds * 1e-9
-
-
-def _normalize_theta(theta: dict) -> dict:
-    """move_to.position 같은 list → tuple 정규화 (JSON 라운드트립 후 type 일치)."""
-    out = dict(theta)
-    if 'position' in out and isinstance(out['position'], list):
-        out['position'] = tuple(float(v) for v in out['position'])
-    return out
 
 
 def main() -> None:

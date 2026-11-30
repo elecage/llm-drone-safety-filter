@@ -13,10 +13,12 @@ import pytest
 from eval_calibration.schemas import TypedAction
 
 from eval_faults.injector_helpers import (
+    faulted_sigma_json,
     lapse_event_from_json,
     lapse_event_to_json,
     typed_action_from_json,
     typed_action_to_json,
+    scene_context_overrides,
 )
 from eval_faults.schemas import (
     CognitiveLapseVariant,
@@ -119,3 +121,64 @@ class TestLapseEventJson:
     def test_from_json_non_dict_rejected(self):
         with pytest.raises(ValueError, match='JSON root'):
             lapse_event_from_json(json.dumps(['list']))
+
+
+# ----------------------------------------------------------- ADR-0051 결함 채널 정합 점검
+
+
+class TestFaultedSigmaJson:
+    """σ 외 필드 보존 — 태그 3 까지 c·signals 가 injector 통과 시 소실된 결함의 회귀 방지."""
+
+    def test_preserves_c_and_signals(self):
+        raw = json.dumps({
+            'sigma': 'inspect', 'theta': {'target_id': 'mug_cup'}, 'c': 1.0,
+            'signals': {'s2_self_consistency': 1.0, 's3_logprob': None},
+        })
+        out = json.loads(faulted_sigma_json(
+            raw, TypedAction(sigma='inspect', theta={'target_id': 'sofa'})))
+        assert out == {
+            'sigma': 'inspect', 'theta': {'target_id': 'sofa'}, 'c': 1.0,
+            'signals': {'s2_self_consistency': 1.0, 's3_logprob': None},
+        }
+
+    def test_sigma_replaced(self):
+        raw = json.dumps({'sigma': 'inspect', 'theta': {'target_id': 'sofa'}, 'c': 0.4})
+        out = json.loads(faulted_sigma_json(
+            raw, TypedAction(sigma='move_to', theta={'direction': 'forward'})))
+        assert out == {'sigma': 'move_to', 'theta': {'direction': 'forward'}, 'c': 0.4}
+
+    def test_non_dict_root_raises(self):
+        with pytest.raises(ValueError):
+            faulted_sigma_json('[1, 2]', TypedAction(sigma='inspect', theta={}))
+
+
+class TestSceneContextOverrides:
+    def test_all_unset_is_empty(self):
+        assert scene_context_overrides(
+            scene_objects_json='', r_min=-1.0, drone_reference_world=[]) == {}
+
+    def test_full(self):
+        objs = [
+            {'name': 'sofa', 'position': [-1.8, 1.5, 0.4], 'ovd_class': 'sofa'},
+            {'name': 'dock', 'position': [0.5, -0.5, 0.025], 'ovd_class': None},
+        ]
+        out = scene_context_overrides(
+            scene_objects_json=json.dumps(objs), r_min=0.9,
+            drone_reference_world=[0.5, -0.5, 0.15])
+        assert out == {
+            'known_objects': {'sofa': (-1.8, 1.5, 0.4), 'dock': (0.5, -0.5, 0.025)},
+            'known_object_classes': {'sofa': 'sofa', 'dock': None},
+            'r_min': 0.9,
+            'drone_reference': (0.5, -0.5, 0.15),
+        }
+
+    def test_bad_position_raises(self):
+        with pytest.raises(ValueError):
+            scene_context_overrides(
+                scene_objects_json=json.dumps([{'name': 'a', 'position': [0, 1]}]),
+                r_min=-1.0, drone_reference_world=[])
+
+    def test_bad_reference_raises(self):
+        with pytest.raises(ValueError):
+            scene_context_overrides(
+                scene_objects_json='', r_min=-1.0, drone_reference_world=[0.0, 1.0])

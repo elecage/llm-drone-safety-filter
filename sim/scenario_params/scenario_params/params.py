@@ -54,9 +54,14 @@ VALID_SCENARIOS: frozenset = frozenset(_SCENARIOS.keys())
 # — eval(panel) + intent(context graph) 측 공통 참조. **S7 폐기·S8 paper-2 이관**
 # (ADR-0039: 시나리오 축 = C2 신뢰도 스펙트럼 전용 → 거실 S5 모호 + S6 단일 2점).
 # yard scene·SDF·build_yard_people 는 paper-2 인프라로 *보존*(본실험 격자에서만 제외).
+# **S7 부활 (ADR-0051 미결 4, 2026-10-22)**: 심사자 R2-4(후보 수·공간 분리)에 대한 커버리지로
+# 거실 의자 2개(1.2 m 이격) 모호 시나리오를 되살린다. paper 라벨 S3(ADR-0044 라벨·ID 분리).
+# 기본 격자는 S5/S6 그대로 — S7 은 명시 지정(--scenarios S7)으로만 실행(eval_runner.schemas
+# DEFAULT_GRID_SCENARIO_IDS).
 SCENARIO_LOCATION: Dict[str, str] = {
     'S5': 'livingroom',
     'S6': 'livingroom',
+    'S7': 'livingroom',
 }
 
 
@@ -85,6 +90,9 @@ _SCENARIO_UTTERANCE: Dict[str, str] = {
     # 발화만으로 1개를 지시할 수 없다 → 명료화 루프 유발(C2 의도 기둥①).
     'S5': '내 머그컵 어디 있는지 보여줘',
     'S6': '소파 보여줘',
+    # S7 = 모호 referent, 후보 2개 공간 분리(의자 chair_left/right, 1.2 m) — ADR-0051 미결 4.
+    # 발화는 ADR-0039 폐기 전 정의를 그대로 복원(06dc5ad 이전).
+    'S7': '의자 보여줘',
 }
 
 
@@ -103,13 +111,14 @@ def scenario_utterance(scenario_id: str) -> str:
 
 
 # scenario_id → 발화 지시 대상의 OVD 클래스 라벨 (scene.py ``ovd_class`` 정합).
-# _SCENARIO_UTTERANCE 의 한국어 지시 대상과 대응: "머그컵"→cup, "소파"→sofa.
+# _SCENARIO_UTTERANCE 의 한국어 지시 대상과 대응: "머그컵"→cup, "소파"→sofa, "의자"→chair.
 # post-hoc 작업 성공(SR) 평가기(ADR-0032 D2)가 기대 vantage 의 후보 클러스터를 이
 # 클래스로 거른다 — 단일 진실 소스. sigma_bridge 의 live 후보 해소
 # (σ.theta.target_class, ADR-0029 블로커 1)와 동일 클래스 입도.
 _SCENARIO_TARGET_CLASS: Dict[str, str] = {
     'S5': 'cup',
     'S6': 'sofa',
+    'S7': 'chair',
 }
 
 
@@ -117,10 +126,10 @@ def scenario_target_class(scenario_id: str) -> str:
     """scenario_id → 발화 지시 대상의 OVD 클래스 라벨 (scene.py ``ovd_class``).
 
     Args:
-        scenario_id: 'S5' | 'S6'.
+        scenario_id: 'S5' | 'S6' | 'S7'.
 
     Returns:
-        OVD 클래스 라벨 ('cup' | 'sofa') — scene_objects_for_location
+        OVD 클래스 라벨 ('cup' | 'sofa' | 'chair') — scene_objects_for_location
         의 ``ovd_class`` 필드와 매칭하는 데 사용.
 
     Raises:
@@ -143,7 +152,7 @@ def scenario_ovd_vocab(scenario_id: str) -> List[str]:
     쓴다 (detector 단일 인스턴스가 거실+마당을 모두 서빙).
 
     Args:
-        scenario_id: 'S5' | 'S6'.
+        scenario_id: 'S5' | 'S6' | 'S7'.
 
     Returns:
         정렬된 OVD 클래스 라벨 list — ``scenario_target_class(scenario_id)`` 포함.
@@ -161,59 +170,97 @@ def scenario_ovd_vocab(scenario_id: str) -> List[str]:
 U_MAX: float = 0.5
 GAMMA: float = 4.0
 
+# ADR-0051 D25 — 반경 비례 제동 버퍼. tier1 이 집행하는 반경 = (1 + β)·선언 반경 r.
+# β = 공칭 버퍼 0.15 m / 공칭 r_min 0.9 m = 1/6 → 공칭 r_min 에서 종전 고정 버퍼와 같다(B1a 불변).
+# 버퍼 침투가 집행 반경에 비례해 커져(W23) 고정 0.15 m 는 집행 반경 약 1.35 m 미만에서만 충분했다.
+# 반경 변화율도 (1 + β) 배라 가용성은 (1 + β)·L_r·dot_c_max ≤ u_max 로 본다.
+BRAKE_BUFFER_RATIO: float = 1.0 / 6.0
+
 
 # scenario_id (S5/S6) → r_max [m]. ADR-0023 잠금 — task feasibility ∩ dock
 # clearance derive (v4.1 배포 기하). r_min = 0.9 균일. dot_c_max 는 파생
 # (tier1_cbf_params). location (livingroom) 키가 아니라 scenario_id 키 —
-# S5/S6 모두 livingroom·r_max 1.80 (소파 viewpoint task binding).
+# S5/S6/S7 모두 livingroom·r_max 1.80 (근거 이력은 아래 주석, ADR-0051 D13 (라)).
 _R_MAX_BY_SCENARIO: Dict[str, float] = {
     # ADR-0023 amendment (세션 49): S5/S6 을 2.00(도크 clearance 바인딩, 사용자–도크
-    # 2.325)에서 1.80 으로 인하. 종전 2.00 은 *소파 작업 viewpoint(사용자에서 1.93 m)*
-    # 를 r_max 회피 영역 *안* 에 넣어 정적 r_max(B1B) 가 소파 도달 불가(SR=0)이고
-    # B2 가 결함으로 c↓→r→r_max 시 영역 확장으로 infeasibility(V>0) 발생(세션 49 격자
-    # 진단). 1.80 < 1.93(소파) < 2.325(도크) → 소파 도달 가능 + 도크 clearance 유지.
-    'S5': 1.80,  # task binding (소파 viewpoint 1.93, was 2.00 dock-bound)
-    'S6': 1.80,  # task binding (소파 viewpoint 1.93, was 2.00 dock-bound)
+    # 2.325)에서 1.80 으로 인하. 당시 근거는 *소파 작업 viewpoint(사용자에서 1.93 m)*
+    # — ADR-0013 의 "대상 위" viewpoint 정의 기준이었다.
+    # ⚠️ ADR-0051 D13 (라) (2026-10-22): ADR-0031 이 inspect 관측 위치를 "후보 중심에서
+    # 수평 1.5 m"로 바꾼 뒤 재도출하지 않아, 현재 S6 기대 관측 위치는 사용자에서 1.311 m
+    # (task_success_geom.expected_vantage_local) 로 r_max *안* 이다. 값 1.80 은 유지하고
+    # (데이터 동결·비교 가능성), 원고는 "S6 작업이 정적 최대 마진 안"이라는 기하를 명시한다.
+    'S5': 1.80,  # 세션 49 값 유지 (종전 근거 "소파 viewpoint 1.93" 은 ADR-0031 이전 정의)
+    'S6': 1.80,  # 세션 49 값 유지 — 현 기대 관측 위치 1.311 m 는 r_max 안 (ADR-0051 D13 (라))
+    # S7: 의자 클러스터 중심(2.0, −1.0)이 컵과 같아 기대 vantage·사용자 거리(2.18 m)가 S5 와
+    # 같다 → 같은 거실 r_max 1.80 으로 작업 도달 가능·도크 clearance 유지(ADR-0051 미결 4).
+    'S7': 1.80,
 }
+
+# ADR-0051 D19 — 파라미터 민감도(심사자 R2-13). 명목값 주변 단일 인자 변화 8 구성. 값은 덮어쓸
+# CBF 파라미터만 담고, dot_c_max 는 덮어쓴 값으로 다시 파생한다(가용성 등호 u_max/((1 + β)(r_max − r_min)), D25).
+# 'nominal' = 덮어쓰기 없음(기존 격자와 같음). trial_id 접미 ``__p-<id>``.
+SENSITIVITY_CONFIGS: Dict[str, Dict[str, float]] = {
+    'nominal': {},
+    'rmin0.6': {'r_min': 0.6},
+    'rmin1.2': {'r_min': 1.2},
+    'rmax1.5': {'r_max': 1.5},
+    'gamma2': {'gamma': 2.0},
+    'gamma8': {'gamma': 8.0},
+    'umax0.3': {'u_max': 0.3},
+    'umax0.8': {'u_max': 0.8},
+}
+SENSITIVITY_IDS: tuple = tuple(SENSITIVITY_CONFIGS)
 
 # scenario_id 단일 집합 — SCENARIO_LOCATION 키와 동일 (단일 진실 소스).
 VALID_SCENARIO_IDS: frozenset = frozenset(SCENARIO_LOCATION.keys())
 
 
 def cbf_availability_margin(
-    r_min: float, r_max: float, u_max: float, dot_c_max: float
+    r_min: float, r_max: float, u_max: float, dot_c_max: float,
+    brake_buffer_ratio: float = 0.0,
 ) -> float:
-    """cmsm-proof §6 가용성 여유 = u_max − (r_max − r_min)·dot_c_max.
+    """cmsm-proof §6 가용성 여유 = u_max − (1 + β)·(r_max − r_min)·dot_c_max.
 
     음이 아니면 변화율 제한된 신뢰도 거동이 입력 제약 안에서 실현 가능 (T2-4).
-    dot_c_max = u_max/(r_max − r_min) derive 시 정확히 0 (등호, 가장 빡빡).
+    β = 제동 버퍼 비율(ADR-0051 D25, 집행 반경 변화율이 (1 + β) 배). 기본 0 = 선언 반경 기준(종전 식).
+    dot_c_max 를 ``tier1_cbf_params`` 처럼 같은 β 로 파생하면 정확히 0 (등호, 가장 빡빡).
     """
-    return u_max - (r_max - r_min) * dot_c_max
+    return u_max - (1.0 + brake_buffer_ratio) * (r_max - r_min) * dot_c_max
 
 
 def is_cbf_available(
-    r_min: float, r_max: float, u_max: float, dot_c_max: float, tol: float = 1e-9
+    r_min: float, r_max: float, u_max: float, dot_c_max: float, tol: float = 1e-9,
+    brake_buffer_ratio: float = 0.0,
 ) -> bool:
-    """가용성 조건 (r_max − r_min)·dot_c_max ≤ u_max 만족 여부."""
-    return cbf_availability_margin(r_min, r_max, u_max, dot_c_max) >= -tol
+    """가용성 조건 (1 + β)·(r_max − r_min)·dot_c_max ≤ u_max 만족 여부."""
+    return cbf_availability_margin(r_min, r_max, u_max, dot_c_max, brake_buffer_ratio) >= -tol
 
 
-def tier1_cbf_params(scenario_id: str) -> Dict[str, float]:
-    """scenario_id (S5/S6) → tier1_filter CBF 파라미터 일괄 (단일 진실 소스).
+def enforced_radius(r: float, brake_buffer_ratio: float = BRAKE_BUFFER_RATIO) -> float:
+    """선언 반경 r → tier1 집행 반경 (1 + β)·r (ADR-0051 D25)."""
+    return (1.0 + brake_buffer_ratio) * r
+
+
+def tier1_cbf_params(scenario_id: str, sensitivity: str = 'nominal') -> Dict[str, float]:
+    """scenario_id (S5/S6/S7) → tier1_filter CBF 파라미터 일괄 (단일 진실 소스).
 
     user_local 좌표 + r_min 은 location lookup (tier1_local_params), r_max 는
     ADR-0023 시나리오별 잠금, dot_c_max 는 cmsm-proof §6 가용성에서 파생
-    (dot_c_max = u_max/(r_max − r_min), C11 해소).
+    (dot_c_max = u_max/((1 + β)(r_max − r_min)), C11 해소 · ADR-0051 D25 의 집행 반경 변화율 반영).
+    β = ``BRAKE_BUFFER_RATIO`` 는 ``brake_buffer_ratio`` 키로 함께 돌려준다(민감도 구성도 같은 비율).
 
     Args:
-        scenario_id: 'S5' | 'S6'.
+        scenario_id: 'S5' | 'S6' | 'S7'.
+        sensitivity: 파라미터 민감도 구성(``SENSITIVITY_CONFIGS``, ADR-0051 D19). 'nominal'(기본)이면
+            덮어쓰기 없음. 다른 구성은 해당 값을 덮어쓰고 dot_c_max 를 다시 파생한다.
 
     Returns:
         dict — user_local_x/y/z + r_min + r_max + gamma + u_max + dot_c_max
-        (8 keys). 매 호출마다 새 dict.
+        + brake_buffer_ratio (9 keys). 매 호출마다 새 dict.
 
     Raises:
         RuntimeError: scenario_id 측 VALID_SCENARIO_IDS 외.
+        ValueError: sensitivity 가 SENSITIVITY_CONFIGS 외이거나 덮어쓴 결과 r_min 이 r_max 이상.
     """
     if scenario_id not in _R_MAX_BY_SCENARIO:
         raise RuntimeError(
@@ -222,14 +269,19 @@ def tier1_cbf_params(scenario_id: str) -> Dict[str, float]:
         )
     location = SCENARIO_LOCATION[scenario_id]
     params = tier1_local_params(location)  # user_local_x/y/z + r_min
-    r_max = _R_MAX_BY_SCENARIO[scenario_id]
-    r_min = params['r_min']
+    if sensitivity not in SENSITIVITY_CONFIGS:
+        raise ValueError(f'sensitivity={sensitivity!r} 무효 — {SENSITIVITY_IDS} (ADR-0051 D19)')
     params.update({
-        'r_max': r_max,
+        'r_max': _R_MAX_BY_SCENARIO[scenario_id],
         'gamma': GAMMA,
         'u_max': U_MAX,
-        'dot_c_max': U_MAX / (r_max - r_min),  # 파생 (가용성 등호)
     })
+    params.update(SENSITIVITY_CONFIGS[sensitivity])
+    if params['r_min'] >= params['r_max']:
+        raise ValueError(f"sensitivity={sensitivity!r}: r_min={params['r_min']} ≥ r_max={params['r_max']}")
+    params['brake_buffer_ratio'] = BRAKE_BUFFER_RATIO
+    # 파생 (가용성 등호, 집행 반경 변화율 (1 + β) 배 — ADR-0051 D25)
+    params['dot_c_max'] = params['u_max'] / ((1.0 + BRAKE_BUFFER_RATIO) * (params['r_max'] - params['r_min']))
     return params
 
 

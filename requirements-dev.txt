@@ -15,3 +15,8 @@ piper-tts
 
 # §8 figure 생성 (paper/figures/scripts/make_figures.py — per-trial CSV → PDF/PNG)
 matplotlib>=3.5
+
+# 호스트 run_grid 가 합성 신뢰도 프로파일 길이로 시행 시간 제한을 정할 때 intent_confidence.c_profile 이
+# YAML 을 읽는다(ADR-0051 합성 신뢰도 재생 결함, Codex 리뷰 #582). macOS 네이티브 호스트는 ROS 2 가 Docker
+# 안에 있어 위의 system-site-packages 경로로 yaml 을 받지 못하므로 명시한다.
+PyYAML>=6.0

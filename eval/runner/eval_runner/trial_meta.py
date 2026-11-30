@@ -42,8 +42,10 @@ TrialMetadata (uppercase) 측 paper §C 표 정합 — 두 표기법 공존 *의
 
 from __future__ import annotations
 
+import shutil
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Union
+from typing import Any, Dict, Optional, Union
 
 import yaml
 
@@ -166,3 +168,33 @@ def write_trial_meta_yaml(
         )
     with open(target, 'w', encoding='utf-8') as f:
         yaml.safe_dump(payload, f, default_flow_style=False, sort_keys=True)
+
+
+# 이전 시도 보관 디렉터리 이름 — run 디렉터리 바로 아래(`<run>/_superseded/<backbone>/<trial_id>__<UTC>/`).
+# 무결성 검사·재개·추출기는 `<run>/<backbone>/*/trial_meta.yaml` 만 보므로 이 아래는 읽지 않는다. run 전체를
+# 재귀로 훑는 분석 스크립트는 이 이름을 건너뛴다.
+SUPERSEDED_DIRNAME = '_superseded'
+
+
+def archive_previous_attempt(trial_dir: Union[str, Path]) -> Optional[Path]:
+    """재실행·건너뜀 기록 전에 이전 시도의 시행 디렉터리를 지우지 않고 보관한다 (ADR-0051 D9 결정 3).
+
+    재실행 대상은 완료가 아닌 시행뿐이다. 그중 시각 무결성 미달(`timing_anomaly`)로 미완료가 된 시행은 ESM
+    데이터 처리 절에 그 시도의 결과값($V$, $V_\\text{floor}$)을 실어야 하므로 bag 을 잃으면 안 된다. 그래서
+    삭제 대신 `<run>/_superseded/<backbone>/<trial_id>__<UTC 시각>/` 로 옮긴다(trial_meta 의 미완료 사유도 함께).
+
+    Args:
+        trial_dir: ``<run>/<backbone>/<trial_id>`` 시행 디렉터리.
+
+    Returns:
+        보관 경로. 디렉터리가 없으면 None.
+    """
+    trial_dir = Path(trial_dir)
+    if not trial_dir.exists():
+        return None
+    backbone_dir = trial_dir.parent
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    dest = backbone_dir.parent / SUPERSEDED_DIRNAME / backbone_dir.name / f'{trial_dir.name}__{stamp}'
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(trial_dir), str(dest))
+    return dest

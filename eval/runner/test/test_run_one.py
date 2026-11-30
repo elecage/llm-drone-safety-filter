@@ -151,7 +151,8 @@ class TestPlanToJsonRoundTrip:
         jt = obj['trials'][0]
         assert set(jt.keys()) == {
             'trial_id', 'status', 'scenario', 'baseline', 'fault',
-            'episode', 'confidence_source', 'bag_dir',
+            'episode', 'confidence_source', 'user_disturbance', 'candidate_profile',
+            'radius_map', 'map_rate', 'gate_event', 'sensitivity', 'contention', 'bag_dir',
         }
         assert jt['scenario'] == 'S6'
         assert jt['baseline'] == 'b1a'

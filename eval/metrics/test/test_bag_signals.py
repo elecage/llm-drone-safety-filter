@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 
 import pytest
 
@@ -14,7 +13,7 @@ from eval_metrics.bag_signals import (
     extract_r_from_estimator_reports,
     positions_to_h_series,
 )
-from eval_metrics.schemas import TimeSeries
+from eval_metrics.schemas import TimeSeries, TimestampReversalError
 
 
 # ----------------------------------------------------------- positions_to_h_series
@@ -70,15 +69,25 @@ class TestPositionsToHSeries:
             )
 
     def test_non_monotonic_positions_clamped(self):
-        # drone timestamp 역행은 clamp(jitter 흡수), raise 안 함 (2026-07-01 적발 버그).
+        # sub-ms jitter 역행은 clamp(흡수), raise 안 함 (2026-07-01 적발 버그).
         r_series = TimeSeries(timestamps=(0.0, 2.0), values=(0.7, 0.7))
         positions = [
             (1.0, (1.0, 0.0, 0.0)),
-            (0.5, (1.0, 0.0, 0.0)),  # 역행 → clamp
+            (0.9997, (1.0, 0.0, 0.0)),  # 0.3 ms 역행 → clamp
         ]
         h = positions_to_h_series(positions, (0.0, 0.0, 0.0), r_series)
         assert len(h.timestamps) == 2
         assert h.timestamps[1] >= h.timestamps[0]  # 단조화됨
+
+    def test_large_position_reversal_raises(self):
+        # jitter 상한을 넘는 역행은 시계 계단 의심 — 조용히 clamp 하지 않는다 (ADR-0051 D9).
+        r_series = TimeSeries(timestamps=(0.0, 3.0), values=(0.7, 0.7))
+        positions = [
+            (2.5, (1.0, 0.0, 0.0)),
+            (0.5, (1.0, 0.0, 0.0)),  # 2 s 역행
+        ]
+        with pytest.raises(TimestampReversalError):
+            positions_to_h_series(positions, (0.0, 0.0, 0.0), r_series)
 
 
 # ----------------------------------------------------------- extract_r_from_estimator_reports

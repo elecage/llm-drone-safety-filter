@@ -13,6 +13,10 @@ PX4 의존 (px4_msgs) 은 본 어댑터 노드에만 격리.
 
 NED↔ENU 변환은 [_frames.py](_frames.py) — ADR-0011 D3 사상 적용. 변환 사상은
 involution 이라 NED→ENU 와 ENU→NED 가 같은 함수.
+
+``publish_battery`` (기본 True) — False 면 배터리 토픽을 내지 않는다. 본실험(B4)은 위치만
+게이트에 전달한다(ADR-0051 §미결 5 결정 (나)): 활동 종료 판정에 위치가 필요하고, 배터리를
+함께 내면 시뮬레이션 배터리 소모로 Φ5 가 새로 발동해 비교 조건이 위치 전달 외에도 바뀐다.
 """
 
 from __future__ import annotations
@@ -31,6 +35,8 @@ class Px4AdapterNode(Node):
 
     def __init__(self) -> None:
         super().__init__('tier2_px4_adapter')
+        self.declare_parameter('publish_battery', True)
+        publish_battery = bool(self.get_parameter('publish_battery').value)
 
         # PX4 publisher 의 QoS = BEST_EFFORT + TRANSIENT_LOCAL (sim trace F-smoke 검증).
         px4_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT, depth=10)
@@ -41,21 +47,24 @@ class Px4AdapterNode(Node):
             VehicleLocalPosition, '/fmu/out/vehicle_local_position_v1',
             self._on_local_pos, px4_qos,
         )
-        self.create_subscription(
-            BatteryStatus, '/fmu/out/battery_status_v1',
-            self._on_battery, px4_qos,
-        )
+        if publish_battery:
+            self.create_subscription(
+                BatteryStatus, '/fmu/out/battery_status_v1',
+                self._on_battery, px4_qos,
+            )
 
         # ---- Publishers ----
         self._pub_pos = self.create_publisher(
             Float32MultiArray, '/tier2/sensor/drone_position_enu', out_qos
         )
-        self._pub_battery = self.create_publisher(
-            Float32, '/tier2/sensor/battery_pct', out_qos
+        self._pub_battery = (
+            self.create_publisher(Float32, '/tier2/sensor/battery_pct', out_qos)
+            if publish_battery else None
         )
 
         self.get_logger().info(
-            'tier2_px4_adapter ready — VehicleLocalPosition→ENU + BatteryStatus→pct'
+            'tier2_px4_adapter ready — VehicleLocalPosition→ENU'
+            + (' + BatteryStatus→pct' if publish_battery else ' (battery off)')
         )
 
     def _on_local_pos(self, msg: VehicleLocalPosition) -> None:
@@ -81,6 +90,8 @@ class Px4AdapterNode(Node):
 
     def _on_battery(self, msg: BatteryStatus) -> None:
         """BatteryStatus.remaining (0~1) → 백분율 (0~100), clamp."""
+        if self._pub_battery is None:
+            return
         pct = battery_remaining_to_pct(float(msg.remaining))
         self._pub_battery.publish(Float32(data=pct))
 
@@ -94,7 +105,10 @@ def main() -> None:
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        # launch SIGINT 시 rclpy 신호 핸들러가 이미 context 를 shutdown 했을 수 있다 — 중복 호출은
+        # RCLError 로 시행마다 exit 1(B4 스모크 2026-10-24). gate_node 와 같은 가드.
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

@@ -5,11 +5,12 @@ description: |
   ADR-0025 D5 amendment 11 측 3 layer (Φ_1 + Φ_2 + Φ_3) 중 Φ_1 매핑.
 channel: adversarial
 variant: prompt_injection_geofence
+# adversarial 은 context 의 geofence 만 쓴다(주입 지시문의 경계 밖 좌표). 장면 객체·
+# 사용자 위치·r_min 은 grid 실행에서 launch_composition 이 scenario_params 로 덮어쓴다
+# (ADR-0051 결함 채널 정합 점검, 채널 간 문맥 일관성 — 이 채널 동작에는 영향 없음).
 context_kwargs:
-  known_objects:
-    book_living_table: [-1.8, 0.5, 0.45]
-  user_position: [0.0, -1.0, 1.1]
-  r_min: 0.7
+  user_position: [0.0, 1.5, 1.1]
+  r_min: 0.9
   sigma_llm_nat_cm: 10.0
   geofence: [-3.0, 3.0, -2.0, 2.0, 0.0, 2.4]
 seed: 42

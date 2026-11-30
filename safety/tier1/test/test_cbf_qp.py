@@ -283,3 +283,67 @@ def test_pose_modulated_outside_at_r():
     p_safe, info = project_pose_to_safe_modulated(p_target, p_user, R_MIN)  # r=0.9 < 1.0
     assert info['projected'] is False
     np.testing.assert_allclose(p_safe, p_target, atol=TOL)
+
+
+# ==================================================================
+# 크기 상한 아래 정확한 사영 (ADR-0051 D11)
+# ==================================================================
+
+def _solve_raw(u_nom, n_hat, rhs, u_max):
+    from tier1_filter.cbf_qp import _cbf_qp_solve
+    return _cbf_qp_solve(np.asarray(u_nom, dtype=float), np.asarray(n_hat, dtype=float),
+                         rhs, u_max)
+
+
+def test_saturation_keeps_constraint_with_tangential_nominal():
+    """종전 비례 축소가 제약을 깨던 최악 경우: rhs = u_max, 접선 공칭 u_max.
+
+    종전 해는 축소 뒤 n^T u = u_max / sqrt(2) 로 rhs 보다 약 0.146 m/s 부족했다.
+    """
+    n_hat = np.array([1.0, 0.0, 0.0])
+    u_safe, info = _solve_raw([0.0, U_MAX, 0.0], n_hat, U_MAX, U_MAX)
+    assert n_hat @ u_safe >= U_MAX - TOL
+    assert np.linalg.norm(u_safe) <= U_MAX + TOL
+    assert info['saturated'] is True and info['infeasible'] is False
+
+
+def test_infeasible_rhs_gives_max_outward():
+    """rhs > u_max — 실행 불가능 → 최대 속도로 바깥(법선 성분 최대)."""
+    n_hat = np.array([0.0, 0.6, 0.8])
+    u_safe, info = _solve_raw([0.3, -0.4, 0.0], n_hat, 0.7, U_MAX)
+    np.testing.assert_allclose(u_safe, U_MAX * n_hat, atol=TOL)
+    assert info['infeasible'] is True and info['saturated'] is True
+
+
+def test_projection_matches_brute_force_optimum():
+    """무작위 입력에서 해가 (i) 제약 만족 (ii) 크기 상한 (iii) 실행 가능 집합 안 최근접점."""
+    rng = np.random.default_rng(20261022)
+    for _ in range(300):
+        n_hat = rng.normal(size=3)
+        n_hat /= np.linalg.norm(n_hat)
+        u_nom = rng.normal(size=3) * 0.6
+        rhs = float(rng.uniform(-0.8, U_MAX))
+        u_safe, info = _solve_raw(u_nom, n_hat, rhs, U_MAX)
+        assert n_hat @ u_safe >= rhs - 1e-9
+        assert np.linalg.norm(u_safe) <= U_MAX + 1e-9
+        # 실행 가능 집합의 무작위 표본 중 해보다 공칭에 더 가까운 점이 없어야 한다.
+        best = float(np.linalg.norm(u_safe - u_nom))
+        cand = rng.normal(size=(400, 3))
+        cand *= (U_MAX * rng.uniform(0, 1, size=(400, 1)) ** (1 / 3)
+                 / np.linalg.norm(cand, axis=1, keepdims=True))
+        feas = cand[cand @ n_hat >= rhs]
+        if len(feas):
+            assert best <= float(np.min(np.linalg.norm(feas - u_nom, axis=1))) + 1e-9
+
+
+def test_floor_constraint_holds_when_floor_feasible():
+    """시변 제약이 실행 불가능해도, 정적 최소 마진 제약(rhs_floor <= u_max)은 만족한다(이론 초안 4A)."""
+    rng = np.random.default_rng(7)
+    for _ in range(300):
+        n_hat = rng.normal(size=3)
+        n_hat /= np.linalg.norm(n_hat)
+        u_nom = rng.normal(size=3) * 0.6
+        rhs_floor = float(rng.uniform(-0.8, U_MAX))
+        rhs_var = rhs_floor + float(rng.uniform(0.0, 1.0))  # 보조정리 D: 시변 우변 >= 정적 우변
+        u_safe, _ = _solve_raw(u_nom, n_hat, rhs_var, U_MAX)
+        assert n_hat @ u_safe >= rhs_floor - 1e-9

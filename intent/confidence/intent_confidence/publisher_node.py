@@ -33,79 +33,23 @@ YAML 스키마:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 import rclpy
-import yaml
 from rclpy.node import Node
 
 from std_msgs.msg import Float32
 
-
-@dataclass
-class Segment:
-    duration_s: float
-    type: str  # 'constant' | 'ramp' | 'step' | 'stall'
-    value: float = 0.0       # constant·step에서 사용
-    val_from: float = 0.0    # ramp 시작
-    val_to: float = 0.0      # ramp 끝
-    note: str = ''
-    # stall: 구간 동안 *발행 자체를 억제* — LLM 지연 급증/무응답 모사(ADR-0050 D3,
-    # RQ3 지연 독립성). 이때 tier1 은 마지막 유효 신뢰도로 매 주기 동작해야 한다.
-
-
-@dataclass
-class Scenario:
-    name: str
-    description: str
-    publish_rate_hz: float
-    finish_hover_s: float
-    segments: List[Segment]
-
-
-def _clamp01(x: float) -> float:
-    return max(0.0, min(1.0, x))
-
-
-def load_scenario(path: Path) -> Scenario:
-    with path.open('r', encoding='utf-8') as f:
-        data = yaml.safe_load(f)
-    segments = []
-    for s in data.get('segments', []):
-        stype = str(s.get('type', 'constant')).lower()
-        if stype not in ('constant', 'ramp', 'step', 'stall'):
-            raise ValueError(
-                f'segment.type 무효: "{stype}" (constant|ramp|step|stall만 허용)'
-            )
-        common = dict(
-            duration_s=float(s['duration_s']),
-            type=stype,
-            note=str(s.get('note', '')),
-        )
-        if stype == 'ramp':
-            if 'from' not in s or 'to' not in s:
-                raise ValueError(f'ramp segment에 from·to 필수: {s}')
-            segments.append(Segment(
-                **common,
-                val_from=_clamp01(float(s['from'])),
-                val_to=_clamp01(float(s['to'])),
-            ))
-        elif stype == 'stall':
-            # 발행 억제 구간 — value 불필요(무발행).
-            segments.append(Segment(**common))
-        else:
-            if 'value' not in s:
-                raise ValueError(f'{stype} segment에 value 필수: {s}')
-            segments.append(Segment(**common, value=_clamp01(float(s['value']))))
-    return Scenario(
-        name=str(data.get('name', path.stem)),
-        description=str(data.get('description', '')),
-        publish_rate_hz=float(data.get('publish_rate_hz', 10.0)),
-        finish_hover_s=float(data.get('finish_hover_s', 2.0)),
-        segments=segments,
-    )
+from intent_confidence.c_profile import (  # noqa: F401 — Segment·Scenario 는 기존 import 호환
+    Scenario,
+    Segment,
+    final_value,
+    load_scenario,
+    playback_ready,
+    segment_index_at,
+    value_at,
+)
 
 
 class ConfidencePublisherNode(Node):
@@ -115,11 +59,17 @@ class ConfidencePublisherNode(Node):
         self.declare_parameter('output_topic', '/intent/grounding_confidence')
         self.declare_parameter('scenario_file', '')
         self.declare_parameter('exit_on_finish', False)
+        # 재생 시작 조건 (ADR-0051 "합성 신뢰도 재생 결함"): 이 노드들(쉼표 구분)이 모두 출력 토픽을 구독한 뒤에
+        # 재생한다(추정기 = 첫 메시지 유실 방지, bag 기록기 = 전 구간 기록). 빈 문자열이면 기다리지 않는다
+        # (시계 유효 조건은 항상 적용).
+        self.declare_parameter('wait_for_subscriber_node', '')
         # finish_hover 동안 마지막 segment의 *끝 값*을 hold (구체 값은 시나리오에 따름).
 
         output_topic = self.get_parameter('output_topic').value
         scenario_path_str = self.get_parameter('scenario_file').value
         self.exit_on_finish = bool(self.get_parameter('exit_on_finish').value)
+        self.wait_for_node = str(self.get_parameter('wait_for_subscriber_node').value)
+        self._output_topic = output_topic
 
         if not scenario_path_str:
             raise RuntimeError(
@@ -137,67 +87,38 @@ class ConfidencePublisherNode(Node):
         if not scenario_path.exists():
             raise RuntimeError(f'시나리오 파일 미발견: {scenario_path}')
 
-        self.scenario = load_scenario(scenario_path)
-        total_duration = sum(s.duration_s for s in self.scenario.segments) + self.scenario.finish_hover_s
+        self.scenario: Scenario = load_scenario(scenario_path)
 
         self.get_logger().info(
             f'intent_confidence publisher 시작 — scenario="{self.scenario.name}", '
-            f'segments={len(self.scenario.segments)}, total≈{total_duration:.1f}s, '
-            f'rate={self.scenario.publish_rate_hz:.1f}Hz, output={output_topic}'
+            f'segments={len(self.scenario.segments)}, total≈{self.scenario.session_end_s:.1f}s, '
+            f'rate={self.scenario.publish_rate_hz:.1f}Hz, output={output_topic}, '
+            f'구독 대기={self.wait_for_node or "없음"}'
         )
         self.get_logger().info(f'    설명: {self.scenario.description}')
 
         self._pub = self.create_publisher(Float32, output_topic, 10)
 
-        # 시간축 재생 — start_ns 기준 wall time (G2 player와 일관, /clock 회복 후
-        # use_sim_time 전환은 별 backlog).
-        self._start_ns = self.get_clock().now().nanoseconds
-        self._segment_starts_s: List[float] = []
-        acc = 0.0
-        for s in self.scenario.segments:
-            self._segment_starts_s.append(acc)
-            acc += s.duration_s
-        self._total_segments_end_s = acc
-        self._session_end_s = acc + self.scenario.finish_hover_s
-
+        # 재생 기준 시각은 첫 유효 타이머에서 잡는다. 생성 시점의 now() 는 use_sim_time 에서 /clock 수신 전
+        # 0 이라, 종전처럼 여기서 잡으면 경과 시간이 시뮬 시각 전체가 되어 시나리오가 통째로 건너뛰어졌다.
+        self._start_ns: Optional[int] = None
+        self._wait_reason_logged = ''
         self._last_logged_segment: int = -1
 
         period = 1.0 / self.scenario.publish_rate_hz
         self._timer = self.create_timer(period, self._on_timer)
 
+    def _subscriber_nodes(self):
+        try:
+            return [i.node_name for i in self.get_subscriptions_info_by_topic(self._output_topic)]
+        except Exception:  # noqa: BLE001 — 그래프 조회 실패는 대기로 처리
+            return []
+
     def _eval_at(self, elapsed_s: float) -> Optional[float]:
-        """현재 elapsed에서의 c 값 평가.
-
-        finish_hover 구간은 마지막 segment의 *종료 값*을 hold.
-        stall segment 구간은 발행 억제를 뜻하는 None 을 반환한다(ADR-0050 D3).
-        """
-        if elapsed_s >= self._total_segments_end_s:
-            return self._final_value()
-
-        idx = 0
-        for i, start_s in enumerate(self._segment_starts_s):
-            if elapsed_s >= start_s:
-                idx = i
-            else:
-                break
-        seg = self.scenario.segments[idx]
-        seg_t = elapsed_s - self._segment_starts_s[idx]
-
-        if seg.type == 'constant':
-            value = seg.value
-        elif seg.type == 'step':
-            value = seg.value  # 즉시 점프 후 끝까지 hold (segment 내부 균등 = constant와 동일,
-                               # *시나리오 레벨*에서 직전 segment 대비 점프 의미).
-        elif seg.type == 'stall':
-            self._log_segment_entry(idx, elapsed_s)
-            return None  # 발행 억제 — LLM 무응답 모사.
-        else:  # ramp
-            frac = seg_t / max(seg.duration_s, 1e-9)
-            frac = max(0.0, min(1.0, frac))
-            value = seg.val_from + frac * (seg.val_to - seg.val_from)
-
-        self._log_segment_entry(idx, elapsed_s)
-        return _clamp01(value)
+        """현재 elapsed에서의 c 값 평가 (stall 구간은 None — 발행 억제, ADR-0050 D3)."""
+        if elapsed_s < self.scenario.segments_end_s:
+            self._log_segment_entry(segment_index_at(self.scenario, elapsed_s), elapsed_s)
+        return value_at(self.scenario, elapsed_s)
 
     def _log_segment_entry(self, idx: int, elapsed_s: float) -> None:
         """새 segment 진입 시 1회 로그."""
@@ -218,23 +139,25 @@ class ConfidencePublisherNode(Node):
         self._last_logged_segment = idx
 
     def _final_value(self) -> float:
-        """마지막 segment의 종료 값.
-
-        마지막이 stall 이면 직전 non-stall segment 의 종료 값으로 hold
-        (stall 로 시나리오가 끝나는 구성은 권장하지 않음 — resume segment 를 둘 것).
-        """
-        for seg in reversed(self.scenario.segments):
-            if seg.type == 'stall':
-                continue
-            if seg.type == 'ramp':
-                return _clamp01(seg.val_to)
-            return _clamp01(seg.value)
-        return 1.0
+        return final_value(self.scenario)
 
     def _on_timer(self) -> None:
-        elapsed_s = (self.get_clock().now().nanoseconds - self._start_ns) * 1e-9
+        now_ns = self.get_clock().now().nanoseconds
+        if self._start_ns is None:
+            ready, why = playback_ready(now_ns, self._subscriber_nodes(), self.wait_for_node)
+            if not ready:
+                if why != self._wait_reason_logged:
+                    self.get_logger().info(
+                        f'[intent_c] 재생 대기 — '
+                        f'{"시계(/clock) 미수신" if why == "clock" else why + " 구독 전"}'
+                    )
+                    self._wait_reason_logged = why
+                return
+            self._start_ns = now_ns
+            self.get_logger().info(f'[intent_c] 재생 시작 (시각 {now_ns * 1e-9:.3f} s)')
+        elapsed_s = (now_ns - self._start_ns) * 1e-9
 
-        if elapsed_s >= self._session_end_s:
+        if elapsed_s >= self.scenario.session_end_s:
             self._publish(self._final_value())
             self.get_logger().info(
                 f'[intent_c] 시나리오 "{self.scenario.name}" 완료 ({elapsed_s:.1f}s).'

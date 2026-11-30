@@ -20,9 +20,9 @@ wrapper 의 IntentResult 를 std_msgs/String JSON 으로 직렬화. 키 계약�
 - ``signals`` — s1/s2/s3 원시 신호. estimator 측 live 신호 wiring (C11-C14) 용.
   injector + gate 모두 무시 (관용적 파싱).
 
-> ⚠️ 다운스트림 주의: hallucination injector 는 sigma/theta 만 재발행
-> (typed_action_to_json) → c/signals 는 injector 통과 시 소실. 이는 fault hook
-> 설계(action 교란)이며 wrapper 책임 밖. confidence/signal 보존 경로는 별 트랙.
+> 다운스트림: hallucination injector 는 sigma/theta 만 바꾸고 c/signals 등 나머지
+> 키는 보존해 재발행한다(faulted_sigma_json, ADR-0051 결함 채널 정합 점검). 태그
+> ``ijcas-r1-fullrun-3`` 까지는 sigma/theta 만 재직렬화해 c/signals 가 소실됐다.
 """
 
 from __future__ import annotations

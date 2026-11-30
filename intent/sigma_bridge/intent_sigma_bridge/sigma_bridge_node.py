@@ -60,6 +60,7 @@ from rclpy.qos import (
 from std_msgs.msg import Bool, String
 
 # helper 모듈 — pure 수학 (rclpy 무관). 패키지 내부 모듈 절대 import.
+from intent_sigma_bridge.sigma_payload import parse_sigma_payload
 from intent_sigma_bridge.sigma_bridge_helpers import (
     apply_vertical_floor,
     candidate_cluster_center,
@@ -194,6 +195,13 @@ class SigmaBridgeNode(Node):
             'vantage_sweep_tol_rad', _DEFAULT_VANTAGE_SWEEP_TOL,
         )
         self.declare_parameter('grounding_gate_topic', '/intent/grounding_gate')
+        # 시행 경계 리셋 (2026-10-26 풀런 점검 1 발견) — 이 노드는 시행 사이에 살아 있어 이전 시행의
+        # 회전 탐색·우회 큐·목표 지점이 다음 시행 시작으로 넘어갔다(waypoint_follower 가 마지막 목표를
+        # 유지 → tier1 이 뜨자마자 이전 목표로 비행). run_grid 가 시행 시작 직전 이 토픽을 발행한다.
+        # (2026-10-28 점검 1b) 발행 성공인데 수신 안 된 시행이 720 중 3 → 시행 고유값(String)을 받아
+        # 수신 확인 토픽에 같은 값을 latching 으로 되돌린다. run_grid 가 그 값을 확인해야 시행을 시작한다.
+        self.declare_parameter('trial_reset_topic', '/intent/trial_reset')
+        self.declare_parameter('trial_reset_ack_topic', '/intent/trial_reset_ack')
         # ADR-0049 D3 — 운용 지오펜스 AABB (world 좌표). 게이트의 종전 move_to
         # 좌표 지오펜스 검사(CC-2)를 대체하는 운용 가드 클램프. 기본값 = 거실
         # (tier2 sim_integration.launch.py 와 동기). zmax<=zmin 이면 비활성.
@@ -311,6 +319,19 @@ class SigmaBridgeNode(Node):
         )
         self.create_subscription(String, utterance_topic, self._on_utterance, 10)
         self.create_subscription(String, sigma_topic, self._on_sigma, 10)
+        # 수신 확인 — run_grid 의 확인 질의가 발행 뒤에 떠도 마지막 값을 받도록 transient_local(latching).
+        self._pub_reset_ack = self.create_publisher(
+            String, str(self.get_parameter('trial_reset_ack_topic').value),
+            QoSProfile(
+                reliability=QoSReliabilityPolicy.RELIABLE,
+                durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+                history=QoSHistoryPolicy.KEEP_LAST,
+                depth=1,
+            ),
+        )
+        self._last_reset_nonce = ''
+        self.create_subscription(
+            String, str(self.get_parameter('trial_reset_topic').value), self._on_trial_reset, 10)
 
         self.get_logger().info(
             f'sigma_bridge 준비 — in={sigma_topic}  out={out_pose}  '
@@ -441,6 +462,39 @@ class SigmaBridgeNode(Node):
             )
             self._publish_pose(*next_target)
 
+    def _on_trial_reset(self, msg: String) -> None:
+        """시행 경계 — 이전 명령 상태를 비우고 현재 위치 정지비행 목표를 낸다.
+
+        회전 탐색·우회 큐·vantage·목표 yaw·직전 발화를 비우고, grounding gate 를 기본(open)으로
+        되돌려 다시 발행한다(늦게 뜨는 per-trial 추정기가 transient_local 로 받는다). 정지비행 목표는
+        현재 위치(미수신이면 도크 위 이륙 고도) — waypoint_follower 의 마지막 목표를 덮어 새 시행이
+        이전 시행 목표로 비행하지 않게 한다.
+
+        msg.data 는 시행 고유값이다. run_grid 가 유실에 대비해 같은 값을 여러 번 보내므로 처음 받은 한 번만
+        초기화하고, 수신 확인에는 매번 같은 값을 되돌린다.
+        """
+        nonce = msg.data
+        if nonce and nonce == self._last_reset_nonce:
+            self._pub_reset_ack.publish(String(data=nonce))
+            return
+        self._last_reset_nonce = nonce
+        self._waypoint_queue.clear()
+        self._pending_yaw = None
+        self._vantage_target = None
+        self._sweep_active = False
+        self._last_utterance = ''
+        self._grounding_open = True
+        self._publish_gate(True)
+        if self._pos_valid:
+            hold = (self._enu_x, self._enu_y, self._enu_z)
+        else:
+            hold = (0.0, 0.0, self._takeoff_alt)
+        self._publish_pose(*hold)
+        self._pub_reset_ack.publish(String(data=nonce))
+        self.get_logger().info(
+            f'[trial_reset] 상태 초기화 — 정지비행 목표 ({hold[0]:.2f},{hold[1]:.2f},{hold[2]:.2f}) '
+            f'nonce={nonce}')
+
     def _on_utterance(self, msg: String) -> None:
         self._last_utterance = msg.data
 
@@ -451,9 +505,15 @@ class SigmaBridgeNode(Node):
             self.get_logger().error(f'JSON 파싱 실패: {exc}')
             return
 
-        sigma: str = data.get('sigma', '')
-        theta: dict = data.get('theta', {})
-        c: float = float(data.get('c', 0.0))
+        # ADR-0051 D16 (인터페이스 퍼징 발견): 최상위가 객체가 아니거나 θ 가 객체가 아니거나
+        # c 가 수가 아니면 콜백 예외가 rclpy.spin 밖으로 전파돼 노드가 종료됐다(이후 명령 미실행).
+        # 형식이 맞지 않으면 기록하고 무시한다(행동 없음). 안전 계층(tier1)은 이와 무관하게 하한 집행.
+        parsed = parse_sigma_payload(data)
+        if parsed is None:
+            self.get_logger().error(
+                f'σ 형식 오류 — 무시: {str(msg.data)[:120]!r}', throttle_duration_sec=1.0)
+            return
+        sigma, theta, c = parsed
 
         self.get_logger().info(
             f'[sigma_bridge] σ={sigma!r}  c={c:.2f}  θ={theta}'

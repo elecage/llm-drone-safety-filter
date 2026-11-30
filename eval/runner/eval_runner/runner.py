@@ -59,8 +59,22 @@ from eval_runner.grid import (
     resolve_fault_scenario_paths,
 )
 from eval_runner.launch_composition import DEFAULT_BACKBONE
-from eval_runner.schemas import VALID_SCENARIO_IDS, TrialSpec
-from eval_runner.trial_meta import trial_meta_yaml_path, write_trial_meta_yaml
+# 시행 직후 시각 무결성 판정(ADR-0051 D9 T11). 소스 전용 eval_metrics 에 의존하므로 첫머리에서 import 해 경로가
+# 빠지면 계획 단계(--plan-json)에서 바로 실패하게 한다 — 시행 뒤 import 하면 trial_meta 가 complete 로 남은 채
+# 조용히 판정이 빠진다(Codex 리뷰 #548).
+from eval_runner.metrics_aggregator import (
+    INCOMPLETE_REASON_TIMING_UNJUDGED,
+    mark_incomplete,
+    persist_timing_verdict,
+)
+from eval_runner.schemas import (
+    CONTENTION_IDS,
+    DEFAULT_GRID_SCENARIO_IDS,
+    SENSITIVITY_IDS,
+    TrialSpec,
+    VALID_SCENARIO_IDS,
+)
+from eval_runner.trial_meta import archive_previous_attempt, trial_meta_yaml_path, write_trial_meta_yaml
 
 try:
     from eval_faults.fault_scenario import load_fault_scenario
@@ -120,6 +134,17 @@ class RunConfig:
     episode_timeout_s: float = DEFAULT_EPISODE_TIMEOUT_S
     backbone: str = DEFAULT_BACKBONE
     confidence_profiles: Sequence[str] = ()
+    # ADR-0051 D12 — 사용자 교란 수준 축('L1'·'L2'·'L3'). 빈 값(기본)이면 'none'(기존 격자).
+    user_disturbances: Sequence[str] = ()
+    # ADR-0051 D13 — 후보 분포 정형 프로파일 축. 빈 값(기본)이면 'none'(기존 격자).
+    candidate_profiles: Sequence[str] = ()
+    # ADR-0051 D14 — r(c) 사상 축(빈 값 = affine 만)과 run 단위 변화율 조건('shared'|'matched').
+    radius_maps: Sequence[str] = ()
+    map_rate: str = 'shared'
+    # ADR-0051 D15 — 게이트 사양 상태 주입 축(B4 전용). 빈 값 = 주입 없음.
+    gate_events: Sequence[str] = ()
+    sensitivities: Sequence[str] = ()
+    contentions: Sequence[str] = ()
 
 
 @dataclass(frozen=True)
@@ -174,6 +199,36 @@ def select_trials(config: RunConfig) -> List[TrialSpec]:
             for trial in grid
             for profile in config.confidence_profiles
         ]
+    if config.radius_maps:
+        # ADR-0051 D14 — 각 cell 을 사상별로 확장(seed 불변, 접미 __m-<map>[__r-matched]).
+        grid = [
+            replace(trial, radius_map=m, map_rate=config.map_rate)
+            for trial in grid
+            for m in config.radius_maps
+        ]
+    if config.gate_events:
+        # ADR-0051 D15 — 각 cell 을 주입 사양별로 확장(seed 불변, 접미 __g-<phi>).
+        grid = [replace(trial, gate_event=g) for trial in grid for g in config.gate_events]
+    if config.candidate_profiles:
+        # ADR-0051 D13 — 각 cell 을 정형 프로파일별로 확장(seed 불변, 접미 __k-<profile>).
+        grid = [
+            replace(trial, candidate_profile=profile)
+            for trial in grid
+            for profile in config.candidate_profiles
+        ]
+    if config.user_disturbances:
+        # ADR-0051 D12 — 각 cell 을 교란 수준별로 확장(seed 불변, trial_id 접미 __u-<level>).
+        grid = [
+            replace(trial, user_disturbance=level)
+            for trial in grid
+            for level in config.user_disturbances
+        ]
+    if config.sensitivities:
+        # ADR-0051 D19 — 각 cell 을 민감도 구성별로 확장(seed 불변, 접미 __p-<config>, nominal 은 접미 없음).
+        grid = [replace(trial, sensitivity=p) for trial in grid for p in config.sensitivities]
+    if config.contentions:
+        # ADR-0051 D20 — 각 cell 을 경합 수준별로 확장(seed 불변, 접미 __l-<level>, none 은 접미 없음).
+        grid = [replace(trial, contention=c) for trial in grid for c in config.contentions]
     if config.limit is not None:
         if config.limit < 0:
             raise ValueError(f'limit={config.limit} 무효 — 0 이상 필수')
@@ -328,6 +383,13 @@ def plan_to_json_obj(plan: Sequence[TrialPlanItem]) -> dict:
             'fault': trial.fault_scenario.name,
             'episode': trial.episode_id,
             'confidence_source': trial.confidence_source,
+            'user_disturbance': trial.user_disturbance,
+            'candidate_profile': trial.candidate_profile,
+            'radius_map': trial.radius_map,
+            'map_rate': trial.map_rate,
+            'gate_event': trial.gate_event,
+            'sensitivity': trial.sensitivity,
+            'contention': trial.contention,
             'bag_dir': str(it.bag_dir),
         })
     return {'trials': trials}
@@ -361,8 +423,6 @@ def run_trial(
     Raises:
         ImportError: host venv 측 ROS 2 unavailable.
     """
-    import shutil  # noqa: WPS433
-
     from launch import LaunchDescription, LaunchService  # noqa: WPS433
     from launch.actions import EmitEvent, TimerAction  # noqa: WPS433
     from launch.events import Shutdown  # noqa: WPS433
@@ -372,10 +432,10 @@ def run_trial(
     bag_path = Path(bag_dir)
     # rosbag2 record -o <dir> 는 출력 디렉토리가 *존재하면* 실패한다. bag_path 를
     # 미리 만들지 않고 부모만 생성 → rosbag 이 bag_path 를 만든다. 재실행(resume
-    # incomplete)으로 기존 bag_path 가 남아 있으면 제거(incomplete 폐기). trial_meta
+    # incomplete)으로 기존 bag_path 가 남아 있으면 지우지 않고 `<run>/_superseded/` 로 보관한다 — 시각 무결성
+    # 미달 시행의 결과값을 ESM 에 실어야 하므로 이전 시도를 잃으면 안 된다(ADR-0051 D9 결정 3). trial_meta
     # 는 run 후 bag_path 안에 기록되므로 bag(rosbag 생성)과 같은 디렉토리에 공존.
-    if bag_path.exists():
-        shutil.rmtree(bag_path)
+    archive_previous_attempt(bag_path)
     bag_path.parent.mkdir(parents=True, exist_ok=True)
 
     # rosbag2 출력을 bag_path 절대 경로로 — 미지정 시 CWD/trial_id 에 기록되어
@@ -403,6 +463,18 @@ def run_trial(
         trial, wall_clock_s, trial_meta_yaml_path(bag_path),
         bag_status=integrity.status,
     )
+    if integrity.status == BAG_STATUS_COMPLETE:
+        # 시각 무결성(VM 정지 시계 계단 등, ADR-0051 D9 T11)을 시행 직후 판정해 trial_meta 에 남긴다 —
+        # 걸리면 incomplete 로 기록되어 재개가 다시 실행한다(Codex 리뷰 #548). 판정 자체가 실패해도(bag
+        # 역직렬화 오류 등) 판정 못 한 시행을 complete 로 두지 않고 incomplete(timing_unjudged)로 기록한다.
+        try:
+            timing = persist_timing_verdict(bag_path, trial.trial_id)
+        except Exception as exc:  # noqa: BLE001 - 어떤 판정 실패든 재실행 대상으로 남긴다
+            mark_incomplete(bag_path, INCOMPLETE_REASON_TIMING_UNJUDGED, [repr(exc)])
+            print(f'[warn] {trial.trial_id} 시각 무결성 판정 실패 → incomplete(재개 시 재실행): {exc!r}')
+        else:
+            if timing:
+                print(f'[warn] {trial.trial_id} 시각 무결성 미달 → incomplete(재개 시 재실행) — {timing}')
     if integrity.status == BAG_STATUS_INCOMPLETE:
         print(
             f'[warn] {trial.trial_id} bag incomplete — '
@@ -465,6 +537,13 @@ def _build_config(args: argparse.Namespace) -> RunConfig:
         backbone=args.backbone,
         # grid-json(패널 export)은 confidence 축 미포함 → live 유지.
         confidence_profiles=tuple(args.confidence_profiles or ()),
+        user_disturbances=tuple(args.user_disturbances or ()),
+        candidate_profiles=tuple(args.candidate_profiles or ()),
+        radius_maps=tuple(args.radius_maps or ()),
+        map_rate=args.map_rate,
+        gate_events=tuple(args.gate_events or ()),
+        sensitivities=tuple(args.sensitivities or ()),
+        contentions=tuple(args.contentions or ()),
     )
 
 
@@ -472,8 +551,9 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(
         description='paper §C trial 격자 실행 runner (ADR-0025 D3).',
     )
-    ap.add_argument('--scenarios', nargs='+', default=list(VALID_SCENARIO_IDS),
-                    help=f'scenario_id (default 전체 {list(VALID_SCENARIO_IDS)})')
+    ap.add_argument('--scenarios', nargs='+', default=list(DEFAULT_GRID_SCENARIO_IDS),
+                    help=f'scenario_id (default 기본 격자 {list(DEFAULT_GRID_SCENARIO_IDS)}, '
+                         f'허용 {list(VALID_SCENARIO_IDS)})')
     ap.add_argument('--baselines', nargs='+', default=list(_ALL_BASELINES),
                     help=f'baseline mode (default 전체 {list(_ALL_BASELINES)})')
     ap.add_argument('--faults', nargs='+', default=None,
@@ -496,6 +576,33 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help='합성 신뢰도 프로파일 name (ADR-0050 D7 격리 격자) — 지정 시 '
                          '격자를 프로파일별로 확장(각 cell → synthetic:<profile>). '
                          "미지정=live(현행). 예: c_constant_1 c_constant_mid c_stall.")
+    ap.add_argument('--user-disturbance', nargs='+', default=None,
+                    dest='user_disturbances', choices=['L1', 'L2', 'L3'],
+                    help='사용자 교란 수준 축 (ADR-0051 D12) — 지정 시 격자를 수준별로 확장 '
+                         '(각 cell → __u-<level>). 미지정=교란 없음(현행).')
+    ap.add_argument('--candidate-profile', nargs='+', default=None,
+                    dest='candidate_profiles',
+                    choices=['K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30'],
+                    help='후보 분포 정형 프로파일 축 (ADR-0051 D13) — 지정 시 격자를 프로파일별로 '
+                         '확장(각 cell → __k-<profile>). 미지정=정형 없음(현행).')
+    ap.add_argument('--radius-map', nargs='+', default=None, dest='radius_maps',
+                    choices=['affine', 'pow-eager', 'pow-hold', 'deadband'],
+                    help='r(c) 사상 축 (ADR-0051 D14) — 지정 시 격자를 사상별로 확장(__m-<map>). '
+                         '미지정=affine(현행).')
+    ap.add_argument('--map-rate', default='shared', dest='map_rate',
+                    choices=['shared', 'matched'],
+                    help="사상 비교 변화율 조건 (ADR-0051 §미결 4) — 'shared'(기본) = 시나리오 "
+                         "dot_c_max 공유, 'matched' = 사상별 u_max/L_r.")
+    ap.add_argument('--gate-event', nargs='+', default=None, dest='gate_events',
+                    choices=['phi5', 'phi6', 'phi7', 'phi8'],
+                    help='게이트 사양 상태 주입 축 (ADR-0051 D15, B4 전용) — 각 cell → __g-<phi>.')
+    ap.add_argument('--sensitivity', nargs='+', default=None, dest='sensitivities',
+                    choices=list(SENSITIVITY_IDS),
+                    help='CBF 파라미터 민감도 축 (ADR-0051 D19, R2-13) — 각 cell → __p-<config> '
+                         '(nominal 은 접미 없음). 미지정=명목값(현행).')
+    ap.add_argument('--contention', nargs='+', default=None, dest='contentions',
+                    choices=list(CONTENTION_IDS),
+                    help='자원 경합 축 (ADR-0051 D20, R2-18) — 각 cell → __l-<level> (none 은 접미 없음).')
     ap.add_argument('--scan-bags', action='store_true', dest='scan_bags',
                     help='실행 없이 <output-root>/<backbone> 측 bag_status 집계만 '
                          '보고 (메트릭 집계 진입 전 게이트). incomplete 존재 시 '

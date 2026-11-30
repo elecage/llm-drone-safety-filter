@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 # fault scenarios 디렉토리 override — colcon install 트리에서 실행 시
 # Path(__file__) 상대 heuristic 이 install/.../python3.10/faults 를 가리켜 소스
@@ -76,6 +76,13 @@ def build_trial_spec(
     fault_scenario: FaultScenario,
     episode_id: int,
     confidence_source: str = 'live',
+    user_disturbance: str = 'none',
+    candidate_profile: str = 'none',
+    radius_map: str = 'affine',
+    map_rate: str = 'shared',
+    gate_event: str = 'none',
+    sensitivity: str = 'nominal',
+    contention: str = 'none',
 ) -> TrialSpec:
     """단일 cell → TrialSpec — generate_trial_grid 의 cell 구성과 *동일* 로직.
 
@@ -93,6 +100,9 @@ def build_trial_spec(
         confidence_source: 'live'(기본) 또는 'synthetic:<profile>' (ADR-0050 D7 안 B —
             합성 신뢰도 격리). seed 에는 미포함 — 프로파일 간 *동일 fault 실현*을
             유지(신뢰도만 변주)하고, trial_id 접미로 충돌만 방지.
+        user_disturbance: 'none'(기본) 또는 'L1'·'L2'·'L3' (ADR-0051 D12). seed 미포함 —
+            같은 에피소드의 수준들이 같은 fault 실현·잡음 seed 를 공유(짝지은 비교).
+        candidate_profile: 'none'(기본) 또는 후보 분포 정형 프로파일 (ADR-0051 D13). seed 미포함.
 
     Returns:
         TrialSpec — generate_trial_grid 가 같은 5차원에 대해 만드는 것과 동일.
@@ -116,6 +126,13 @@ def build_trial_spec(
         episode_id=episode_id,
         seed=seed,
         confidence_source=confidence_source,
+        user_disturbance=user_disturbance,
+        candidate_profile=candidate_profile,
+        radius_map=radius_map,
+        map_rate=map_rate,
+        gate_event=gate_event,
+        sensitivity=sensitivity,
+        contention=contention,
     )
 
 

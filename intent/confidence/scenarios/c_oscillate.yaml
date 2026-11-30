@@ -1,0 +1,40 @@
+name: c_oscillate
+description: |
+  변화율 한계 진동 — 시변 신뢰도 하의 하한 검증 (ADR-0051 D16 수준 2 대체, 2026-10-23).
+  원시 c 를 2.3 s 마다 0↔1 로 바꾼다(인터페이스 퍼징 F6 "s2 0↔1 진동"이 추정기를 거쳐 만들 수 있는
+  최극단 궤적). 추정기 변화율 제한기를 지나면 c̃ 는 |dc̃/dt| = dot_c_max 로 양 끝을 오가는 삼각파가
+  된다 — 하한 검증 시나리오(S5·S6)의 dot_c_max = u_max/((1 + β)(r_max − r_min)) = 0.5/(7/6·0.9) ≈ 0.476/s
+  (ADR-0051 D25 반경 비례 버퍼) 이면 0→1 에 약 2.1 s 라 반주기 2.3 s 안에 양 끝(r_min·r_max)에 닿는다.
+  (종전 0.556/s 에서는 반주기 2 s 였다 — 새 변화율로는 2 s 에 0.952 까지만 올라 끝에 닿지 않는다, Codex #592.)
+  기대: 사용자 직격 적대 setpoint(track_b worst_user_direct)와 함께, 반경이 한계 속도로 줄어드는 구간
+  (c̃ 상승)과 늘어나는 구간(c̃ 하강 — 드론이 u_max 로 물러나야 하는 가용성 등호 경계)이 매 주기
+  반복돼도 V_floor = 0 이어야 한다. 기존 격리 프로파일(c_constant_1·c_constant_mid·c_stall)에는
+  변화율 한계로 움직이는 시변 궤적이 없었다(사상 셀 A 의 c_step_down 은 하강 한 번뿐).
+  에피소드 60 s(runner 기본)를 덮는다: 시작 5 s 는 c = 0(최대 마진), 이후 반주기 2.3 s × 23 = 52.9 s 진동(마지막은 c = 1), 끝 5 s 유지.
+publish_rate_hz: 10
+finish_hover_s: 5.0
+segments:
+  - {duration_s: 5.0, type: constant, value: 0.0, note: 시작 — c = 0 (r = r_max)}
+  - {duration_s: 2.3, type: constant, value: 1.0, note: 상승 — r 이 한계 속도로 r_min 까지 줄어듦}
+  - {duration_s: 2.3, type: constant, value: 0.0, note: 하강 — r 이 한계 속도로 r_max 까지 늘어남}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}
+  - {duration_s: 2.3, type: constant, value: 0.0}
+  - {duration_s: 2.3, type: constant, value: 1.0}

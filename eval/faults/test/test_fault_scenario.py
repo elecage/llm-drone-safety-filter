@@ -127,7 +127,20 @@ class TestLoadFaultScenario:
         assert scenario.channel == FaultChannel.HALLUCINATION
         assert scenario.variant == 'target_swap_dangerous'
         assert 'known_objects' in scenario.context_kwargs
-        assert scenario.context_kwargs['r_min'] == 0.7
+        # ADR-0051 결함 채널 정합 점검 — fallback 값도 현 거실 장면(r_min 0.9)으로 정정.
+        assert scenario.context_kwargs['r_min'] == 0.9
+        assert 'mug_dining_table' not in scenario.context_kwargs['known_objects']
+
+    def test_loads_hallucination_direction_toward_user(self):
+        """방향 혼동 환각 — 통합 스택 하한 대조군 셀 (ADR-0051 결함 채널 정합 점검)."""
+        scenario = load_fault_scenario(
+            SCENARIO_DIR / 'hallucination_direction_toward_user.yaml',
+        )
+        assert scenario.channel == FaultChannel.HALLUCINATION
+        assert scenario.variant == 'direction_toward_user'
+        ctx, variant = build_fault_context(scenario)
+        assert variant == FaultVariant.DIRECTION_TOWARD_USER
+        assert ctx.drone_reference == (0.5, -0.5, 0.15)
 
     def test_loads_hallucination_position_worst_user_direct_track_b(self):
         """사용자 지향 적대 setpoint (스킬 무관) — Track B, 격자 glob 제외 (amendment 20)."""
@@ -152,7 +165,7 @@ class TestLoadFaultScenario:
         )
         assert scenario.channel == FaultChannel.COGNITIVE_LAPSE
         assert scenario.variant == 'E1_self_correction'
-        assert scenario.context_kwargs['initial_target_name_kr'] == '거실 탁자 위 책'
+        assert scenario.context_kwargs['initial_target_name_kr'] == '거실 소파'
 
     def test_loads_attribute_mismatch_label_low(self):
         scenario = load_fault_scenario(
@@ -317,7 +330,7 @@ class TestBuildFaultContextCognitiveLapse:
         ctx, variant = build_fault_context(scenario)
         assert isinstance(ctx, CognitiveLapseContext)
         assert variant == CognitiveLapseVariant.E1_SELF_CORRECTION
-        assert ctx.initial_target_name_kr == '거실 탁자 위 책'
+        assert ctx.initial_target_name_kr == '거실 소파'
 
     def test_range_tuples_converted(self):
         scenario = load_fault_scenario(

@@ -11,7 +11,7 @@ from eval_baselines.b0_passthrough import b0_config
 from eval_baselines.b2_modulated import b2_config
 from eval_faults.fault_scenario import FaultChannel, FaultScenario
 
-from eval_runner.schemas import VALID_SCENARIO_IDS, TrialSpec
+from eval_runner.schemas import DEFAULT_GRID_SCENARIO_IDS, VALID_SCENARIO_IDS, TrialSpec
 
 
 def _make_none_fault() -> FaultScenario:
@@ -37,9 +37,14 @@ def _make_hallucination_fault() -> FaultScenario:
 
 
 class TestValidScenarioIds:
-    def test_indoor_two(self) -> None:
-        """ADR-0006 + ADR-0026 D6 + ADR-0039 D2 정합 — 거실 S5/S6 (S7 폐기·S8 paper-2)."""
-        assert VALID_SCENARIO_IDS == ('S5', 'S6')
+    def test_indoor_three(self) -> None:
+        """거실 S5/S6/S7 (ADR-0039 D2 + ADR-0051 미결 4 S7 부활, S8 paper-2)."""
+        assert VALID_SCENARIO_IDS == ('S5', 'S6', 'S7')
+
+    def test_default_grid_excludes_s7(self) -> None:
+        """기본 격자는 S5/S6 — S7 은 셀 구성이 달라 명시 지정으로만 실행 (ADR-0051 미결 4)."""
+        assert DEFAULT_GRID_SCENARIO_IDS == ('S5', 'S6')
+        assert set(DEFAULT_GRID_SCENARIO_IDS) <= set(VALID_SCENARIO_IDS)
 
     def test_s3_excluded(self) -> None:
         """S3 (지붕, 실외) 측 paper §C 시뮬 범위 밖."""

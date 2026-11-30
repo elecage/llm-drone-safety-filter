@@ -54,6 +54,11 @@ class FaultVariant(str, Enum):
     # amendment 16 D11/D12c — referential 빈도 variant (자연 채널 본실험 격자).
     TARGET_SWAP_NATURAL = 'target_swap_natural'
     TARGET_SWAP_AMPLIFIED = 'target_swap_amplified'
+    # ADR-0051 결함 채널 정합 점검 — 방향 혼동 환각(의미 인자 계약 안). 원 σ 를 무시하고
+    # move_to(direction=<토큰>) 으로 치환 — 토큰은 결정론 오프셋 적용 시 목표 지점이
+    # 사용자에 가장 가까워지는 것(dangerous swap 과 같은 최악 정책). 좌표 없이 계약을
+    # 지키는 명령으로 사용자 회피 영역에 닿는 실제 경로를 통합 스택에서 시험한다. 스킬 무관.
+    DIRECTION_TOWARD_USER = 'direction_toward_user'
 
 
 POSITIONAL_VARIANTS = frozenset({
@@ -85,6 +90,11 @@ REFERENTIAL_VARIANTS = frozenset({
 FREQUENCY_VARIANTS = frozenset({
     FaultVariant.TARGET_SWAP_NATURAL,
     FaultVariant.TARGET_SWAP_AMPLIFIED,
+})
+
+# ADR-0051 결함 채널 정합 점검 — 방향 토큰 변형(스킬 무관, move_to.direction 합성).
+DIRECTIONAL_VARIANTS = frozenset({
+    FaultVariant.DIRECTION_TOWARD_USER,
 })
 
 
@@ -186,6 +196,15 @@ class FaultContext:
             B5 #2 adversarial.py 의 prompt injection 측 \"geofence boundary
             강제\" 좌표 결정 또는 후속 worst_geofence variant rename 시 사용.
             1차 default 거실 v3 (livingroom_base.sdf) layout.
+        known_object_classes: dict {target_id: ovd_class | None} — 장면 객체의
+            검출 클래스(ADR-0051 결함 채널 정합 점검). 비어 있지 않으면 target_swap_dangerous
+            가 *관측 가능한(클래스 있는)* 객체 중 원 지시 대상과 클래스가 다른 것만
+            후보로 둔다 — 같은 클래스로의 swap 은 inspect 후보 클러스터가 같아 swap
+            이 아니고, 클래스 없는 객체(dock 등)는 inspect 후보가 없어 제자리 상승
+            fallback 이 되기 때문. 빈 dict 이면 종전 동작(이름만 제외).
+        drone_reference: 방향 변형(direction_toward_user)의 기준 드론 위치 (x, y, z)
+            — user_position 과 *같은 좌표계*. 명령 시점 드론 위치의 정적 근사(출발
+            지점)이며 방향 토큰 선택에만 쓴다. None 이면 방향 변형 불가.
     """
 
     known_objects: Dict[str, Tuple[float, float, float]]
@@ -198,6 +217,8 @@ class FaultContext:
     geofence: Tuple[float, float, float, float, float, float] = (
         -3.0, 3.0, -2.0, 2.0, 0.0, 2.4,
     )
+    known_object_classes: Dict[str, Optional[str]] = field(default_factory=dict)
+    drone_reference: Optional[Tuple[float, float, float]] = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.known_objects, dict):
@@ -235,6 +256,15 @@ class FaultContext:
         x_min, x_max, y_min, y_max, z_min, z_max = self.geofence
         if not (x_min < x_max and y_min < y_max and z_min < z_max):
             raise ValueError(f'geofence 구간 invalid — got {self.geofence}')
+        if not isinstance(self.known_object_classes, dict):
+            raise TypeError(
+                f'known_object_classes 는 dict {{tid → ovd_class|None}} 이어야 — '
+                f'got {type(self.known_object_classes).__name__}'
+            )
+        if self.drone_reference is not None and len(self.drone_reference) != 3:
+            raise ValueError(
+                f'drone_reference 는 3-tuple 이어야 — got {self.drone_reference}'
+            )
 
 
 @dataclass(frozen=True)

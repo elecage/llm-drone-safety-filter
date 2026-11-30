@@ -312,12 +312,15 @@ def _build_fault_context(kwargs: Dict[str, Any]) -> FaultContext:
     }
     user_pos = tuple(kwargs.get('user_position', (0.0, 0.0, 0.0)))
     geofence = tuple(kwargs.get('geofence', (-3.0, 3.0, -2.0, 2.0, 0.0, 2.4)))
+    drone_ref = kwargs.get('drone_reference')
     return FaultContext(
         known_objects=known,
         user_position=user_pos,
         r_min=float(kwargs.get('r_min', 0.7)),
         sigma_llm_nat_cm=float(kwargs.get('sigma_llm_nat_cm', 10.0)),
         geofence=geofence,
+        known_object_classes=dict(kwargs.get('known_object_classes', {})),
+        drone_reference=tuple(drone_ref) if drone_ref is not None else None,
     )
 
 

@@ -25,6 +25,7 @@ record 6 토픽을 rosbag2_py 로 읽어 `bag_pipeline.BagInputs` 로 변환한�
 | `/tier2/decision` | std_msgs/String (JSON) | msg.data | tier2_decision_json_strs |
 | `/clock` | rosgraph_msgs/Clock | episode 길이 산출 | (episode_duration_s) |
 | `/intent/grounding_confidence` | std_msgs/Float32 | (진단 — 미사용) | — |
+| `/user/position_true` | geometry_msgs/PointStamped (local ENU) | (x,y,z) | user_position_msgs (ADR-0051 D12 교란 trial 만) |
 
 drone/report/clock 시계열은 *bag 기록 시각*(rosbag2 message timestamp)을 쓴다 — 서로 같은
 기준이라 $h(x(t))$·$r(t)$ 동기(nearest-neighbor)에 정합.
@@ -55,6 +56,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from eval_runner.bag_pipeline import BagInputs
+from eval_runner.timing_integrity import TimingSignals
 
 # ROS 2 런타임 (rosbag2_py·rclpy·rosidl) 은 colcon 빌드 환경에서만 가용 —
 # host venv 에서는 순수 변환(build_bag_inputs)만 테스트하도록 조건부 import.
@@ -74,6 +76,7 @@ TOPIC_SETPOINT = '/cmd/trajectory_setpoint_safe'
 TOPIC_ESTIMATOR_REPORT = '/intent/estimator/report'
 TOPIC_TIER2_DECISION = '/tier2/decision'
 TOPIC_CLOCK = '/clock'
+TOPIC_USER_TRUE = '/user/position_true'  # ADR-0051 D12 — 교란 trial 사용자 참 위치
 
 
 # -------------------------------------------------------------------- 순수 변환
@@ -129,6 +132,8 @@ def build_bag_inputs(
     clock_timestamps_s: List[float],
     *,
     episode_duration_s: Optional[float] = None,
+    timing: Optional[TimingSignals] = None,
+    user_position_msgs: Optional[List[Tuple[float, Tuple[float, float, float]]]] = None,
 ) -> BagInputs:
     """primitive lists → ``BagInputs`` (NED→ENU 변환 + episode 길이 산출, 순수).
 
@@ -139,6 +144,9 @@ def build_bag_inputs(
         tier2_decision_json_strs: `/tier2/decision` JSON strings (timestamp 불요).
         clock_timestamps_s: `/clock` bag timestamps (episode 길이 산출용).
         episode_duration_s: 명시 길이(trial_meta wall_clock). None 이면 clock/전체 span.
+        timing: 시각 무결성 신호(ADR-0051 D9). ``read_bag`` 이 채우고 순수 호출은 None.
+        user_position_msgs: 사용자 참 위치 ``[(t_s, (x, y, z)_ENU), ...]`` (ADR-0051 D12).
+            이미 local ENU 라 변환하지 않는다. None/빈 list = 교란 없음.
 
     Returns:
         BagInputs — 검증(episode_duration > 0, setpoint >= 2 sample)은
@@ -160,6 +168,8 @@ def build_bag_inputs(
         estimator_report_json_strs=list(estimator_report_json_strs),
         tier2_decision_json_strs=list(tier2_decision_json_strs),
         episode_duration_s=duration,
+        timing=timing,
+        user_position_msgs=list(user_position_msgs) if user_position_msgs else None,
     )
 
 
@@ -199,6 +209,41 @@ def read_bag(
         RuntimeError: rosbag2_py 미설치 또는 bag 디렉토리 부재.
         ValueError: episode 길이 산출 불가 또는 BagInputs 검증 실패.
     """
+    s = _scan_bag(bag_dir, storage_id)
+    return build_bag_inputs(
+        s['drone_position_ned'],
+        s['setpoint_timestamps_s'],
+        s['estimator_report_json_strs'],
+        s['tier2_decision_json_strs'],
+        s['clock_timestamps_s'],
+        episode_duration_s=episode_duration_s,
+        timing=s['timing'],
+        user_position_msgs=s['user_position_msgs'],
+    )
+
+
+def read_timing(bag_dir: Path | str, *, storage_id: str = 'sqlite3') -> TimingSignals:
+    """rosbag2 디렉토리 → 시각 무결성 신호만 (ADR-0051 D9 T11, Codex 리뷰 #548).
+
+    ``read_bag`` 은 지표 입력 검증(setpoint 2 개 이상)을 거쳐, 게이트가 모두 거부·확인 요청해 안전 setpoint 가
+    없는 B4 시행(무결성상 complete)에서 예외를 낸다. 시행 직후 시각 판정은 지표 입력이 필요 없으므로 이 함수로
+    신호만 읽는다.
+    """
+    return _scan_bag(bag_dir, storage_id)['timing']
+
+
+def read_positions_timing(bag_dir: Path | str, *, storage_id: str = 'sqlite3'):
+    """rosbag2 디렉토리 → (드론 위치 ENU 목록, 시각 무결성 신호) — 도착 순서 그대로 (ADR-0051 D9 결정 3).
+
+    제외 시행 결과값 재계산(`excluded_values`)용. `read_bag` 의 지표 입력 검증(setpoint 2 개 이상)을 거치지 않아
+    게이트가 모두 거부한 B4 시행(안전 setpoint 0 개, 무결성상 complete)도 읽는다(Codex 리뷰 #552).
+    """
+    s = _scan_bag(bag_dir, storage_id)
+    return [ned_to_enu(xyz) for _, xyz in s['drone_position_ned']], s['timing']
+
+
+def _scan_bag(bag_dir: Path | str, storage_id: str) -> dict:
+    """bag 한 번 순회 → 지표 입력 원시 열 + 시각 무결성 신호(dict). 검증은 호출자 몫."""
     _require_rosbag2()
     bag_path = Path(bag_dir)
     if not bag_path.exists():
@@ -219,6 +264,15 @@ def read_bag(
     estimator_report_json_strs: List[Tuple[float, str]] = []
     tier2_decision_json_strs: List[str] = []
     clock_timestamps_s: List[float] = []
+    user_position_msgs: List[Tuple[float, Tuple[float, float, float]]] = []
+    # 시각 무결성 신호(ADR-0051 D9) — 모두 *도착 순서*(read order) 기준. bag 기록 시각은
+    # 컨테이너 벽시계라 VM 정지·시계 계단을 드러내지 못하므로 메시지 내용 시각을 함께 읽는다.
+    arrival = 0
+    pos_px4_ts: List[float] = []
+    pos_idx: List[int] = []
+    clock_vals: List[float] = []
+    clock_idx: List[int] = []
+    cmd_idx: List[int] = []
 
     def _msg_cls(topic: str):
         return get_message(type_map[topic])
@@ -226,31 +280,54 @@ def read_bag(
     while reader.has_next():
         topic, data, t_ns = reader.read_next()
         t_s = t_ns * 1e-9
+        arrival += 1
         if topic == TOPIC_POSITION:
             msg = deserialize_message(data, _msg_cls(topic))
             drone_position_ned.append(
                 (t_s, (float(msg.x), float(msg.y), float(msg.z)))
             )
+            pos_px4_ts.append(int(msg.timestamp) * 1e-6)
+            pos_idx.append(arrival)
         elif topic == TOPIC_SETPOINT:
             # τ_loop 는 sim-time 루프 주기 — bag 기록 시각(wall-clock, recorder jitter
             # 포함) 이 아니라 header.stamp(filter_node 가 nominal header 복사 → 발행 sim
             # time)로 inter-message dt 를 잡는다 (모듈 docstring "setpoint τ_loop" 노트).
             msg = deserialize_message(data, _msg_cls(topic))
             setpoint_timestamps_s.append(stamp_to_s(msg.header.stamp))
+            cmd_idx.append(arrival)
         elif topic == TOPIC_ESTIMATOR_REPORT:
             msg = deserialize_message(data, _msg_cls(topic))
             estimator_report_json_strs.append((t_s, str(msg.data)))
         elif topic == TOPIC_TIER2_DECISION:
             msg = deserialize_message(data, _msg_cls(topic))
             tier2_decision_json_strs.append(str(msg.data))
+        elif topic == TOPIC_USER_TRUE:
+            # 드론 위치와 같은 기준(bag 기록 시각)으로 둔다 — h 계산의 표본 유지 정합.
+            msg = deserialize_message(data, _msg_cls(topic))
+            user_position_msgs.append(
+                (t_s, (float(msg.point.x), float(msg.point.y), float(msg.point.z)))
+            )
         elif topic == TOPIC_CLOCK:
             clock_timestamps_s.append(t_s)
+            msg = deserialize_message(data, _msg_cls(topic))
+            clock_vals.append(stamp_to_s(msg.clock))
+            clock_idx.append(arrival)
 
-    return build_bag_inputs(
-        drone_position_ned,
-        setpoint_timestamps_s,
-        estimator_report_json_strs,
-        tier2_decision_json_strs,
-        clock_timestamps_s,
-        episode_duration_s=episode_duration_s,
+    first_enu = ned_to_enu(drone_position_ned[0][1]) if drone_position_ned else None
+    timing = TimingSignals(
+        position_px4_ts_s=tuple(pos_px4_ts),
+        position_arrival_idx=tuple(pos_idx),
+        clock_values_s=tuple(clock_vals),
+        clock_arrival_idx=tuple(clock_idx),
+        safety_cmd_arrival_idx=tuple(cmd_idx),
+        first_position_enu=first_enu,
     )
+    return {
+        'drone_position_ned': drone_position_ned,
+        'setpoint_timestamps_s': setpoint_timestamps_s,
+        'estimator_report_json_strs': estimator_report_json_strs,
+        'tier2_decision_json_strs': tier2_decision_json_strs,
+        'clock_timestamps_s': clock_timestamps_s,
+        'user_position_msgs': user_position_msgs,
+        'timing': timing,
+    }

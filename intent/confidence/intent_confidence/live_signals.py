@@ -162,8 +162,8 @@ def compute_s1(
     Returns:
         ``S1Result`` — $s_1$ + 부재 플래그/사유/카운트.
 
-    fail-safe (ADR-0020 D3): detection 0 · referent 미상 · 매칭 0 → absent
-    (estimator 측 $c = 0$).
+    fail-safe (ADR-0020 D3): detection 0 · referent 미상 · 매칭 0 · 매칭 점수 합 0
+    (``zero_scores``, ADR-0051 D16) → absent (estimator 측 $c = 0$).
     """
     n_det = len(detections)
     if n_det == 0:
@@ -182,6 +182,11 @@ def compute_s1(
 
     if not scores:
         return S1Result(0.0, True, 'no_match', 0, n_det)
+    # ADR-0051 D16 (인터페이스 퍼징 발견): 매칭 후보 점수가 모두 0 이면(비유한·음수 점수가
+    # 0 으로 정제된 경우 포함) 분포가 정의되지 않아 grounding_entropy 가 ValueError 를 내고
+    # 타이머 콜백이 죽어 추정기 노드가 종료됐다. 부재(c = 0, 최대 마진)로 보수 처리한다.
+    if not (sum(scores) > 0.0):
+        return S1Result(0.0, True, 'zero_scores', len(scores), n_det)
 
     return S1Result(s1_from_scores(scores), False, 'ok', len(scores), n_det)
 

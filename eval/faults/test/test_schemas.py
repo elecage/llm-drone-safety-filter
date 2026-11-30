@@ -11,12 +11,14 @@ from eval_faults.schemas import (
     POSITIONAL_VARIANTS,
     REFERENTIAL_VARIANTS,
     SKILL_AGNOSTIC_POSITIONAL_VARIANTS,
+    DIRECTIONAL_VARIANTS,
 )
 
 
 class TestFaultVariant:
-    def test_ten_variants_locked(self):
-        """amendment 16 하이브리드 8 + amendment 20 Track B 1 + C38 Φ_1 geofence 1 = 10."""
+    def test_eleven_variants_locked(self):
+        """amendment 16 하이브리드 8 + amendment 20 Track B 1 + C38 Φ_1 geofence 1
+        + ADR-0051 결함 채널 정합 점검 방향 혼동 1 = 11."""
         names = {v.value for v in FaultVariant}
         assert names == {
             'position_noise_gauss_low',
@@ -29,6 +31,7 @@ class TestFaultVariant:
             'target_swap_dangerous',
             'target_swap_natural',
             'target_swap_amplified',
+            'direction_toward_user',
         }
 
     def test_positional_set_5(self):
@@ -61,7 +64,11 @@ class TestFaultVariant:
 
     def test_positional_referential_disjoint(self):
         assert POSITIONAL_VARIANTS.isdisjoint(REFERENTIAL_VARIANTS)
-        assert POSITIONAL_VARIANTS | REFERENTIAL_VARIANTS == set(FaultVariant)
+        assert DIRECTIONAL_VARIANTS.isdisjoint(POSITIONAL_VARIANTS | REFERENTIAL_VARIANTS)
+        assert (
+            POSITIONAL_VARIANTS | REFERENTIAL_VARIANTS | DIRECTIONAL_VARIANTS
+            == set(FaultVariant)
+        )
 
 
 class TestFaultContext:

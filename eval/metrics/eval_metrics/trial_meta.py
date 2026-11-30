@@ -41,7 +41,11 @@ _REQUIRED_KEYS = frozenset({
     'scenario', 'baseline', 'fault_class', 'fault_variant', 'seed', 'wall_clock_s',
 })
 # 선택 키 — bag_status 도입(세션 34 리뷰 P2 후속) 전 legacy meta 호환.
-_OPTIONAL_KEYS = frozenset({'bag_status'})
+# 시행 직후 시각 무결성 판정 기록(ADR-0051 D9 T11, runner → metrics_aggregator.persist_timing_verdict) — 미완료
+# 사유·진단. bag 이 있는 미완료 시행을 읽는 추출기(extract_t14)가 거부하지 않게 허용한다(Codex 리뷰 #548).
+# 자원 경합 시행의 전달 지연 판정(제외 사유 아님, ADR-0051 D20 · T29 결정 (가))은 timing_info_* 로 남는다.
+_OPTIONAL_KEYS = frozenset({'bag_status', 'incomplete_reason', 'timing_reasons', 'timing_details',
+                            'timing_info_reasons', 'timing_info_details'})
 
 
 def load_trial_metadata(path: Union[str, Path]) -> TrialMetadata:

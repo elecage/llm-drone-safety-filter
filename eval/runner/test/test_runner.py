@@ -8,13 +8,12 @@ host venv pytest (eval/runner/conftest.py 측 eval_baselines·eval_faults 경로
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from eval_runner import runner
 from eval_runner.runner import RunConfig
-from eval_runner.schemas import VALID_SCENARIO_IDS
+from eval_runner.schemas import DEFAULT_GRID_SCENARIO_IDS, VALID_SCENARIO_IDS
 
 
 def _cfg(tmp_path, **kw) -> RunConfig:
@@ -33,12 +32,12 @@ class TestSelectTrials:
     def test_full_grid(self, tmp_path) -> None:
         cfg = _cfg(
             tmp_path,
-            scenarios=list(VALID_SCENARIO_IDS),
+            scenarios=list(DEFAULT_GRID_SCENARIO_IDS),
             baselines=list(runner._ALL_BASELINES),
             faults=runner._default_fault_names(),
             n_episodes=10,
         )
-        assert len(runner.select_trials(cfg)) == 600  # ADR-0039 D2 거실 S5/S6
+        assert len(runner.select_trials(cfg)) == 720  # ADR-0039 D2 거실 S5/S6 × fault 6 (결함 채널 정합 점검)
 
     def test_subset(self, tmp_path) -> None:
         cfg = _cfg(tmp_path, scenarios=['S5', 'S6'], baselines=['b0', 'b2'],
@@ -328,8 +327,8 @@ class TestMainDryRun:
                           '--n-episodes', '1', '--output-root', str(tmp_path),
                           '--dry-run'])
         assert rc == 0
-        # default fault 5종 → 5 trial
-        assert '총 5 trial' in capsys.readouterr().out
+        # default fault 6종 → 6 trial (결함 채널 정합 점검의 방향 혼동 추가)
+        assert '총 6 trial' in capsys.readouterr().out
 
 
 class TestBackbone:

@@ -52,6 +52,7 @@
 | 영속 셸 기동(빌드+SITL+gz+노드) | `up.sh` (`HEADLESS=1 DRONE_CAMERA=1 OVD=1 SIGMA_BRIDGE=1 SCENARIO=livingroom`) |
 | 세션 정리 | `down.sh` (`KEEP_CONTAINER=1` 빠른 재가동) |
 | trial 간 SITL+gz 리셋 | `sim_reset.sh` (run_grid 가 호출, host) |
+| 영속 셸 재기동 + tier0 파라미터 적용·확인 | `shell_refresh.sh` (`SHELL_FLAGS=… EXPECT_GF_ACTION=…`; 플래그·기동 시각을 `~/.llmdrone_shell_state` 에 기록. run_grid 가 `SHELL_REFRESH_S` 초과 시 시행 사이에 호출 — ADR-0051 D30) |
 | 영속 노드 재구성 | `restart_persistent_node.sh` |
 | T1 native SITL (livingroom/yard) | `run_native_sitl_livingroom.sh` / `run_native_sitl_yard.sh` |
 | PX4 preflight 파라미터 완화 | `sitl_set_params.sh` |

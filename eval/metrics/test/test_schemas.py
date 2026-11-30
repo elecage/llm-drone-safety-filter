@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from eval_metrics.schemas import TimeSeries, TrialMetadata
+from eval_metrics.schemas import (
+    MAX_JITTER_REVERSAL_S,
+    TimeSeries,
+    TimestampReversalError,
+    TrialMetadata,
+    clamp_monotonic,
+)
 
 
 # ----------------------------------------------------------- TimeSeries
@@ -28,14 +34,28 @@ class TestTimeSeries:
             TimeSeries(timestamps=(0.0, 0.1), values=(1.0, 2.0, 3.0))
 
     def test_non_monotonic_clamped(self):
-        # 역행 timestamp 는 clamp(레코더 jitter 흡수), raise 안 함 (2026-07-01 적발 버그).
+        # jitter 크기(0.3 ms) 역행은 clamp(흡수), raise 안 함 (2026-07-01 적발 버그).
         ts = TimeSeries(
-            timestamps=(0.0, 0.2, 0.1),  # 0.1 < 0.2 → clamp to 0.2
+            timestamps=(0.0, 0.2, 0.1997),  # 0.1997 < 0.2 → clamp to 0.2
             values=(1.0, 2.0, 3.0),
         )
         assert ts.timestamps == (0.0, 0.2, 0.2)
         assert all(ts.timestamps[i] >= ts.timestamps[i - 1]
                    for i in range(1, len(ts.timestamps)))
+
+    def test_large_reversal_raises(self):
+        # 상한(MAX_JITTER_REVERSAL_S) 초과 역행 = 시계 계단 의심 → 예외 (ADR-0051 D9).
+        with pytest.raises(TimestampReversalError) as ei:
+            TimeSeries(timestamps=(0.0, 2.1, 0.1), values=(1.0, 2.0, 3.0))
+        assert ei.value.index == 2
+        assert abs(ei.value.magnitude_s - 2.0) < 1e-9
+
+    def test_clamp_without_limit_keeps_old_behaviour(self):
+        assert clamp_monotonic((0.0, 2.1, 0.1), max_reversal_s=None) == (0.0, 2.1, 2.1)
+
+    def test_reversal_just_under_limit_is_clamped(self):
+        lim = MAX_JITTER_REVERSAL_S
+        assert clamp_monotonic((0.0, 1.0, 1.0 - 0.99 * lim)) == (0.0, 1.0, 1.0)
 
     def test_equal_consecutive_ok(self):
         """단조 *비*감소 — 동일 timestamp 측 OK (sample resolution 한계 측)."""

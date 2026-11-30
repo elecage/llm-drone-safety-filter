@@ -185,7 +185,7 @@ def test_update_inspect_settle_pending_then_complete():
         theta_prev={'target_id': 'sofa', 'viewpoint': 'overview'},
         sigma_prev='inspect',
     )
-    # ||drone-target||=0.05 < eps_vp=0.1 → settle 시작 (now=100)
+    # ||drone-target||=0.05 < eps_vp=0.2 → settle 시작 (now=100)
     s.update_activity_progress(thresholds=DEFAULT, now=100.0)
     assert s.activity == Activity.INSPECT
     assert s.settle_started_at == 100.0
@@ -228,6 +228,70 @@ def test_update_inspect_unknown_target_is_noop():
     )
     s.update_activity_progress(thresholds=DEFAULT, now=0.0)
     assert s.activity == Activity.INSPECT  # 변화 없음
+
+
+# ---- ADR-0051 §미결 5 (나) — 실행 계층 목표 지점 기준 INSPECT 종료 ----
+
+def test_update_inspect_uses_viewpoint_over_object_pose():
+    """목표 지점이 있으면 객체 좌표가 아니라 목표 지점 도달로 끝난다."""
+    s = GateSession(target_poses={'sofa': (3.0, 0.0, 0.5)})
+    s.on_accept('inspect', {'target_id': 'sofa', 'viewpoint': 'overview'})
+    s.viewpoint_enu = (1.5, 0.0, 1.2)  # 관측 지점(standoff) — 객체에서 1.5 m 이상 떨어짐
+    s.drone_pos_enu = (1.52, 0.0, 1.2)
+    s.update_activity_progress(thresholds=DEFAULT, now=10.0)
+    assert s.settle_started_at == 10.0
+    s.update_activity_progress(thresholds=DEFAULT, now=11.0)
+    assert s.activity == Activity.IDLE
+
+
+def test_update_inspect_object_pose_unreachable_without_viewpoint():
+    """목표 지점이 없으면 종전대로 객체 좌표 — 관측 지점에 머물러도 끝나지 않는다(투고본 동작)."""
+    s = GateSession(target_poses={'sofa': (3.0, 0.0, 0.5)})
+    s.on_accept('inspect', {'target_id': 'sofa', 'viewpoint': 'overview'})
+    s.drone_pos_enu = (1.5, 0.0, 1.2)
+    s.update_activity_progress(thresholds=DEFAULT, now=10.0)
+    s.update_activity_progress(thresholds=DEFAULT, now=20.0)
+    assert s.activity == Activity.INSPECT
+    assert s.settle_started_at is None
+
+
+def test_on_accept_inspect_clears_previous_viewpoint():
+    """새 inspect 는 이전 명령의 목표 지점을 쓰지 않는다 — 지금 위치가 그 지점이어도 끝나지 않는다."""
+    s = GateSession(target_poses={'tv': (0.0, 3.0, 1.0)})
+    s.viewpoint_enu = (1.0, 1.0, 1.0)  # 직전 move_to 목표 지점
+    s.drone_pos_enu = (1.0, 1.0, 1.0)
+    s.on_accept('inspect', {'target_id': 'tv', 'viewpoint': 'overview'})
+    assert s.viewpoint_enu is None
+    s.update_activity_progress(thresholds=DEFAULT, now=0.0)
+    s.update_activity_progress(thresholds=DEFAULT, now=5.0)
+    assert s.activity == Activity.INSPECT
+
+
+def test_update_inspect_follows_latest_viewpoint():
+    """우회 경유점 뒤 최종 목표 지점이 오면 최신 지점 기준으로 판정한다."""
+    s = GateSession()
+    s.on_accept('inspect', {'target_id': 'mug', 'viewpoint': 'close'})
+    s.viewpoint_enu = (0.5, 1.0, 1.0)  # 우회 경유점
+    s.drone_pos_enu = (0.5, 1.0, 1.0)
+    s.update_activity_progress(thresholds=DEFAULT, now=0.0)
+    assert s.settle_started_at == 0.0
+    s.viewpoint_enu = (1.5, 1.0, 1.0)  # 경유점 도달 직후 최종 목표 지점 발행
+    s.update_activity_progress(thresholds=DEFAULT, now=0.5)
+    assert s.settle_started_at is None
+    assert s.activity == Activity.INSPECT
+
+
+def test_eps_vp_exceeds_follower_arrival_radius():
+    """follower 는 목표 지점 arrival_radius_m 안에서 이동을 멈춘다 — 허용이 그보다 커야 관측이 끝난다(#556)."""
+    follower_arrival_radius_m = 0.15  # sim/waypoint_follower follower_node 기본값
+    assert DEFAULT.eps_vp > follower_arrival_radius_m
+    s = GateSession()
+    s.on_accept('inspect', {'target_id': 'mug', 'viewpoint': 'close'})
+    s.viewpoint_enu = (1.0, 1.0, 1.0)
+    s.drone_pos_enu = (1.0 + follower_arrival_radius_m, 1.0, 1.0)  # follower 가 멈추는 가장 먼 지점
+    s.update_activity_progress(thresholds=DEFAULT, now=0.0)
+    s.update_activity_progress(thresholds=DEFAULT, now=1.0)
+    assert s.activity == Activity.IDLE
 
 
 # ---- 통합 — gate cycle 시뮬레이션 ----

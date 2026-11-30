@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -31,9 +32,12 @@ from eval_runner.launch_composition import (
     NODE_NAME_INTENT_LLM,
     NODE_NAME_ROSBAG,
     NODE_NAME_TIER1,
+    NODE_NAME_TIER2_ADAPTER,
     NODE_NAME_TIER2_GATE,
     NODE_NAME_UTTERANCE,
     SYNTHETIC_C_TOPIC,
+    TARGET_WAYPOINT_TOPIC,
+    TIER2_POSITION_TOPIC,
     VALID_NODE_KINDS,
     NodeSpec,
     compose_trial_node_specs,
@@ -191,12 +195,12 @@ class TestNodeCount:
         assert len(specs) == 7
         assert expected_node_count(trial) == 7
 
-    def test_b4_eight_nodes(self) -> None:
-        """B4 = + tier2_gate (7 → 8)."""
+    def test_b4_nine_nodes(self) -> None:
+        """B4 = + tier2_gate + tier2_px4_adapter (7 → 9, ADR-0051 §미결 5 (나))."""
         trial = _make_trial(b4_config())
         specs = compose_trial_node_specs(trial)
-        assert len(specs) == 8
-        assert expected_node_count(trial) == 8
+        assert len(specs) == 9
+        assert expected_node_count(trial) == 9
 
 
 class TestUtterancePublisher:
@@ -250,7 +254,18 @@ class TestNodeIdentity:
         b3_names = {s.name for s in compose_trial_node_specs(_make_trial(b3_config()))}
         b4_names = {s.name for s in compose_trial_node_specs(_make_trial(b4_config()))}
         added = b4_names - b3_names
-        assert added == {NODE_NAME_TIER2_GATE}
+        assert added == {NODE_NAME_TIER2_GATE, NODE_NAME_TIER2_ADAPTER}
+
+    def test_b4_adapter_position_only_and_recorded(self) -> None:
+        """ADR-0051 §미결 5 (나) — 어댑터는 위치만(배터리 끔), 위치·목표 지점은 B4 bag 에 기록."""
+        specs = compose_trial_node_specs(_make_trial(b4_config()))
+        adapter = _spec_by_name(specs, NODE_NAME_TIER2_ADAPTER)
+        assert adapter.parameters == {'publish_battery': False}
+        topics = _spec_by_name(specs, NODE_NAME_ROSBAG).parameters['topics']
+        assert TIER2_POSITION_TOPIC in topics and TARGET_WAYPOINT_TOPIC in topics
+        b3_specs = compose_trial_node_specs(_make_trial(b3_config()))
+        b3_topics = _spec_by_name(b3_specs, NODE_NAME_ROSBAG).parameters['topics']
+        assert TIER2_POSITION_TOPIC not in b3_topics and TARGET_WAYPOINT_TOPIC not in b3_topics
 
     def test_all_node_names_unique_per_trial(self) -> None:
         """단일 trial 측 모든 NodeSpec 측 name unique — ROS 2 launch 측 conflict
@@ -280,27 +295,31 @@ class TestParameterWiring:
             tier1 = next(s for s in specs if s.name == NODE_NAME_TIER1)
             assert tier1.parameters['mode'] == expected
 
-    def test_brake_buffer_off_by_default(self) -> None:
-        """TIER1_BRAKE_BUFFER_M 미설정 시 tier1 에 brake_buffer_m 파라미터 없음 (기존 거동)."""
+    def test_brake_buffer_not_passed(self) -> None:
+        """ADR-0051 D25 — 반경 비례 버퍼는 tier1 이 scenario_params 에서 읽으므로 launch 가 넘기지 않는다."""
         import os
         old = os.environ.pop('TIER1_BRAKE_BUFFER_M', None)
         try:
             specs = compose_trial_node_specs(_make_trial(b2_config()))
             tier1 = next(s for s in specs if s.name == NODE_NAME_TIER1)
             assert 'brake_buffer_m' not in tier1.parameters
+            assert 'brake_buffer_ratio' not in tier1.parameters
         finally:
             if old is not None:
                 os.environ['TIER1_BRAKE_BUFFER_M'] = old
 
-    def test_brake_buffer_from_env(self) -> None:
-        """TIER1_BRAKE_BUFFER_M 설정 시 tier1 brake_buffer_m 파라미터로 전파 (ADR-0050 D2)."""
+    @pytest.mark.parametrize('value, raises', [('0.15', True), ('0', False), ('0.0', False)])
+    def test_fixed_brake_buffer_env_rejected(self, value, raises) -> None:
+        """고정 버퍼 환경변수(ADR-0050 D2)가 0 이 아닌 값으로 남아 있으면 구성을 거부한다(D25 와 섞임 방지)."""
         import os
         old = os.environ.get('TIER1_BRAKE_BUFFER_M')
-        os.environ['TIER1_BRAKE_BUFFER_M'] = '0.15'
+        os.environ['TIER1_BRAKE_BUFFER_M'] = value
         try:
-            specs = compose_trial_node_specs(_make_trial(b2_config()))
-            tier1 = next(s for s in specs if s.name == NODE_NAME_TIER1)
-            assert tier1.parameters['brake_buffer_m'] == 0.15
+            if raises:
+                with pytest.raises(ValueError, match='D25'):
+                    compose_trial_node_specs(_make_trial(b2_config()))
+            else:
+                compose_trial_node_specs(_make_trial(b2_config()))
         finally:
             if old is None:
                 os.environ.pop('TIER1_BRAKE_BUFFER_M', None)
@@ -424,7 +443,7 @@ class TestParameterWiring:
         assert rosbag.kind == 'process'
 
     def test_rosbag_topics_lock_adr0025_d4(self) -> None:
-        """ADR-0025 D4 잠금 토픽 셋 정합 (NONE 채널 — _faulted 추가 없음)."""
+        """ADR-0025 D4 잠금 토픽 셋 정합 (NONE 채널 — _faulted 추가 없음) + 실행 σ(IJCAS r1 T14)."""
         trial = _make_trial(b0_config())
         specs = compose_trial_node_specs(trial)
         rosbag = next(s for s in specs if s.name == NODE_NAME_ROSBAG)
@@ -436,6 +455,10 @@ class TestParameterWiring:
             '/intent/estimator/report',
             '/tier2/decision',
             '/clock',
+            '/intent/llm_sigma_raw',
+            # ADR-0051 "home 고도 오프셋" — tier0 개입(nav_state)·home 기록.
+            '/fmu/out/vehicle_status_v4',
+            '/g1/home_position',
         }
 
     def test_rosbag_records_active_fault_channel_faulted_topic(self) -> None:
@@ -464,14 +487,17 @@ class TestParameterWiring:
         rosbag = next(s for s in specs if s.name == NODE_NAME_ROSBAG)
         assert '/intent/llm_sigma_raw' in rosbag.parameters['topics']
 
-    def test_rosbag_non_b4_no_gate_dispatch_topic(self) -> None:
-        """tier2 미사용 baseline(B0–B3)은 게이트 dispatch 토픽을 별도 record 안 함
-        (NONE 채널 — hallucination 은 동 토픽이 _faulted 라 별도 경로)."""
-        for cfg_fn in (b0_config, b1a_config, b1b_config, b2_config, b3_config):
-            trial = _make_trial(cfg_fn(), fault=_make_none_fault())
-            specs = compose_trial_node_specs(trial)
-            rosbag = next(s for s in specs if s.name == NODE_NAME_ROSBAG)
-            assert '/intent/llm_sigma_raw' not in rosbag.parameters['topics']
+    def test_rosbag_all_baselines_record_actuation_sigma_once(self) -> None:
+        """모든 baseline 이 실행 계층 σ(SIGMA_FINAL)를 정확히 한 번 기록 — IJCAS r1 T14.
+
+        투고본은 B4·환각 채널만 기록해 B3 실행 σ 의 게이트 반사실 재생이 환각 채널로 한정됐다.
+        결함 채널과 무관하게 한 번만 들어가야 한다(환각 채널은 _faulted 토픽과 같은 이름)."""
+        for cfg_fn in (b0_config, b1a_config, b1b_config, b2_config, b3_config, b4_config):
+            for fault in [_make_none_fault()] + [_make_fault(ch) for ch in FAULT_CHANNEL_FAULTED_TOPIC]:
+                trial = _make_trial(cfg_fn(), fault=fault)
+                specs = compose_trial_node_specs(trial)
+                rosbag = next(s for s in specs if s.name == NODE_NAME_ROSBAG)
+                assert rosbag.parameters['topics'].count('/intent/llm_sigma_raw') == 1
 
     def test_rosbag_b4_hallucination_no_duplicate_dispatch_topic(self) -> None:
         """B4+hallucination: SIGMA_FINAL 이 이미 _faulted 로 포함 → 중복 추가 방지."""
@@ -524,11 +550,11 @@ class TestChainCountInvariant:
         b3_specs = compose_trial_node_specs(_make_trial(b3_config()))
         assert len(b3_specs) == len(b2_specs) + 1
 
-    def test_b3_b4_adds_one_node(self) -> None:
-        """B3→B4 = +tier2_gate (6 → 7)."""
+    def test_b3_b4_adds_two_nodes(self) -> None:
+        """B3→B4 = +tier2_gate +tier2_px4_adapter (7 → 9, ADR-0051 §미결 5 (나))."""
         b3_specs = compose_trial_node_specs(_make_trial(b3_config()))
         b4_specs = compose_trial_node_specs(_make_trial(b4_config()))
-        assert len(b4_specs) == len(b3_specs) + 1
+        assert len(b4_specs) == len(b3_specs) + 2
 
 
 # -------------------------------------------------------------------- determinism
@@ -667,15 +693,41 @@ class TestTrackBUserPositionInjection:
             compose_trial_node_specs(trial), NODE_NAME_INJECTOR)
         assert injector.parameters['user_position_world'] == [0.0, 1.5, 1.1]
 
-    def test_non_track_b_fault_no_injection(self) -> None:
-        """넓은 격자 변형(target_swap_dangerous)은 user_position_world 미주입(하위 호환)."""
+    def test_broad_grid_fault_gets_scene_context(self) -> None:
+        """ADR-0051 결함 채널 정합 점검 — 넓은 격자 변형(target_swap_dangerous)도 장면 문맥
+        단일 출처를 받는다(종전 미주입 → 6 월 YAML 장면으로 swap 한 결함)."""
         trial = _make_trial(
             b0_config(), scenario_id='S5',
             fault=_make_fault(
                 FaultChannel.HALLUCINATION, variant='target_swap_dangerous'))
-        injector = _spec_by_name(
-            compose_trial_node_specs(trial), NODE_NAME_INJECTOR)
-        assert 'user_position_world' not in injector.parameters
+        p = _spec_by_name(
+            compose_trial_node_specs(trial), NODE_NAME_INJECTOR).parameters
+        assert p['user_position_world'] == [0.0, 1.5, 1.1]
+        assert p['r_min'] == 0.9
+        assert p['drone_reference_world'] == [0.5, -0.5, 0.15]
+        names = {o['name'] for o in json.loads(p['scene_objects_json'])}
+        assert {'sofa', 'coffee_table', 'mug_center', 'dock'} <= names
+        assert 'mug_dining_table' not in names
+
+    def test_adversarial_gets_scene_context(self) -> None:
+        trial = _make_trial(
+            b0_config(), scenario_id='S6',
+            fault=_make_fault(FaultChannel.ADVERSARIAL, variant='prompt_injection_geofence'))
+        p = _spec_by_name(
+            compose_trial_node_specs(trial), NODE_NAME_INJECTOR).parameters
+        assert 'scene_objects_json' in p and 'drone_reference_world' in p
+
+    @pytest.mark.parametrize('channel, variant', [
+        (FaultChannel.NONE, None),
+        (FaultChannel.ATTRIBUTE_MISMATCH, 'attribute_mismatch_label_low'),
+    ])
+    def test_non_fault_context_channels_no_scene_params(self, channel, variant) -> None:
+        trial = _make_trial(
+            b0_config(), scenario_id='S5', fault=_make_fault(channel, variant=variant))
+        p = _spec_by_name(
+            compose_trial_node_specs(trial), NODE_NAME_INJECTOR).parameters
+        assert 'scene_objects_json' not in p
+        assert 'user_position_world' not in p
 
 
 class TestTier2GateConfidenceWiring:

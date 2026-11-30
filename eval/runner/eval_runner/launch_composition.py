@@ -21,14 +21,14 @@ description 측 *재현성 + monitor-ability* 핵심.
 | B1b | mode='b1_max' | — | mode='direct' | — | ✓ | ✓ | ✓ | ✓ | 6 |
 | B2  | mode='b2'     | — | mode='direct' | — | ✓ | ✓ | ✓ | ✓ | 6 |
 | B3  | mode='b2'     | ✓ | mode='fusion' | — | ✓ | ✓ | ✓ | ✓ | 7 |
-| B4  | mode='b2'     | ✓ | mode='fusion' | ✓ | ✓ | ✓ | ✓ | ✓ | 8 |
+| B4  | mode='b2'     | ✓ | mode='fusion' | ✓ (+ px4_adapter) | ✓ | ✓ | ✓ | ✓ | 9 |
 
 ablation chain 정합 (발화 publisher 는 상수라 *차이* 불변):
   - B0→B1a: tier1 mode parameter 차이 (node count 동일 6).
   - B1a→B1b: tier1 mode parameter 차이 b1→b1_max (node count 동일 6).
   - B1b→B2: tier1 mode parameter 차이 b1_max→b2 (node count 동일 6).
   - B2→B3: + context_graph node + intent_llm mode parameter 변경 (6→7).
-  - B3→B4: + tier2_gate node (7→8).
+  - B3→B4: + tier2_gate node (7→8) + tier2_px4_adapter(위치 전달, ADR-0051 §미결 5 (나), 8→9).
 
 ## 참조 노드 구현 상태 (모두 구현 완료)
 
@@ -55,7 +55,6 @@ from eval_faults.fault_scenario import (
     FAULT_CHANNEL_FAULTED_TOPIC,
     FaultChannel,
 )
-from eval_faults.schemas import FaultVariant
 
 from eval_runner.grid import resolve_fault_scenario_paths
 from eval_runner.schemas import VALID_SCENARIO_IDS, TrialSpec
@@ -74,8 +73,15 @@ from scenario_params.params import tier1_cbf_params
 # tier2 gate 정적 사양(geofence/known/dock) 도출용 — 시나리오 장면(scene.py) +
 # spawn(local ENU 변환). gate 가 σ.theta 타깃을 이 경계·카탈로그로 검증(C3).
 import json as _json
-from scenario_params.params import scenario_location, spawn_params, user_marker_params
-from scenario_params.scene import scene_objects_for_location
+from scenario_params.params import (
+    scenario_location,
+    scenario_target_class,
+    spawn_params,
+    tier1_local_params,
+    user_marker_params,
+)
+from scenario_params.radius_maps import matched_dot_c_max
+from scenario_params.scene import OVD_CLASS_SYNONYMS, scene_objects_for_location
 
 # tier2 geofence (local ENU, spawn 상대) per location — tier0/운용 경계 근사.
 # 정상 작업 타깃(소파/의자/사람)은 안, 경계 밖 위험 타깃은 reject. world 방 경계
@@ -118,6 +124,25 @@ def _gate_scenario_params(scenario_id: str) -> Dict[str, Any]:
         'known_objects_json': _json.dumps(sorted(known)),
         'target_poses_json': _json.dumps(target_poses),
         'dock_pos_json': _json.dumps(dock_local),
+    }
+
+
+def _injector_scene_params(scenario_id: str) -> Dict[str, Any]:
+    """fault injector 장면 문맥 — scenario_params 단일 출처 (ADR-0051 결함 채널 정합 점검).
+
+    좌표는 모두 *world*. 사용자 위치·r_min = ``user_marker_params``, 장면 객체 =
+    ``scene_objects_for_location``(이름·위치·검출 클래스), 기준 드론 위치 = 출발
+    지점(``spawn_params``). 방향 변형은 기준 위치 + 수평 오프셋과 사용자의 거리만
+    비교하므로 world 로 일관되면 충분하다(local 은 같은 평행 이동).
+    """
+    loc = scenario_location(scenario_id)
+    um = user_marker_params(loc)
+    sp = spawn_params(loc)
+    return {
+        'user_position_world': [um['user_x'], um['user_y'], um['user_z']],
+        'r_min': float(um['r_min']),
+        'scene_objects_json': _json.dumps(scene_objects_for_location(loc)),
+        'drone_reference_world': [sp['spawn_x'], sp['spawn_y'], sp['spawn_z']],
     }
 
 
@@ -169,6 +194,10 @@ NODE_NAME_TIER1 = 'tier1_filter'
 NODE_NAME_INTENT_LLM = 'intent_llm_wrapper'
 NODE_NAME_CONTEXT_GRAPH = 'intent_context_graph'
 NODE_NAME_TIER2_GATE = 'tier2_gate'
+NODE_NAME_TIER2_ADAPTER = 'tier2_px4_adapter'
+# ADR-0051 §미결 5 (나) — 게이트 INSPECT 종료 판정 입력(위치·실행 계층 목표 지점). B4 만 기록.
+TIER2_POSITION_TOPIC = '/tier2/sensor/drone_position_enu'
+TARGET_WAYPOINT_TOPIC = '/intent/target_waypoint'
 NODE_NAME_ESTIMATOR = 'intent_confidence_estimator'
 NODE_NAME_CONF_PUBLISHER = 'intent_confidence_publisher'
 NODE_NAME_INJECTOR = 'fault_injector'
@@ -176,8 +205,29 @@ NODE_NAME_INJECTOR = 'fault_injector'
 # ADR-0050 D7 안 B — 합성 신뢰도 격리에서 publisher_node → estimator external
 # 사이의 raw c 토픽. estimator external_c_topic 기본값과 정합.
 SYNTHETIC_C_TOPIC = '/intent/c_synthetic_raw'
+# ros2 bag record 가 띄우는 ROS 노드 이름(기본값) — 합성 신뢰도 발행 노드가 구독을 기다린다.
+ROSBAG_RECORDER_NODE = 'rosbag2_recorder'
 NODE_NAME_ROSBAG = 'rosbag2_record'
 NODE_NAME_UTTERANCE = 'trial_utterance_pub'
+NODE_NAME_USER_MOTION = 'user_motion_node'
+NODE_NAME_CANDIDATE_SHAPER = 'candidate_shaper_node'
+NODE_NAME_GATE_EVENT = 'gate_event_injector'
+NODE_NAME_CPU_LOAD = 'cpu_load'
+NOMINAL_TWIST_TOPIC = '/cmd/trajectory_setpoint_nominal'
+# ADR-0051 D15 — 게이트 사양 상태 주입이 내는 토픽(기록용, 단일 정의는 schemas).
+from eval_runner.schemas import (  # noqa: E402,F401
+    CANDIDATE_APPLIED_TOPIC,
+    CONTENTION_UTIL_TOPIC,
+    GATE_EVENT_TOPICS,
+)
+# ADR-0051 D13 — 후보 분포 정형 출력 토픽 (추정기가 구독).
+DETECTIONS_RAW_TOPIC = '/intent/ovd/detections'
+DETECTIONS_SHAPED_TOPIC = '/intent/ovd/detections_shaped'
+
+# ADR-0051 D12 — 사용자 교란 토픽 (user_motion_node 발행, tier1 은 측정 토픽 구독).
+USER_POSITION_TRUE_TOPIC = '/user/position_true'
+USER_POSITION_MEASURED_TOPIC = '/user/position_measured'
+ENFORCED_RADIUS_TOPIC = '/tier1/enforced_radius'
 
 # per-trial 발화 publisher 발행 횟수·주기 — wrapper 구독 establish 전 race 회피 +
 # σ latch(블로커 2a)라 다회 발행도 동일 σ. --times N --rate R 로 N회 후 종료.
@@ -221,6 +271,17 @@ def compose_trial_node_specs(
     config = trial.baseline_config
     specs: List[NodeSpec] = []
     fault_channel = trial.fault_scenario.channel
+    # ADR-0051 D13 — 후보 분포 정형은 추정기의 검출 입력을 바꾼다. 같은 입력을 바꾸는 속성
+    # 오검출 결함, 검출을 쓰지 않는 합성 신뢰도와는 함께 쓸 수 없다(조합 오류를 조기 차단).
+    if trial.gate_event != 'none' and not config.tier2_enabled:
+        raise ValueError('gate_event 는 게이트가 있는 B4 에서만 의미 있음 (ADR-0051 D15)')
+    if trial.candidate_profile != 'none':
+        if fault_channel == FaultChannel.ATTRIBUTE_MISMATCH:
+            raise ValueError('candidate_profile 와 attribute_mismatch 결함은 함께 쓸 수 없음 '
+                             '(둘 다 추정기 검출 입력을 바꿈, ADR-0051 D13)')
+        if trial.confidence_source != 'live':
+            raise ValueError('candidate_profile 는 live 신뢰도에서만 의미 있음 '
+                             '(합성 신뢰도는 검출을 쓰지 않음, ADR-0051 D13)')
 
     # ── σ 파이프라인 체인 (세션 49 — tier2 인라인 통합 + hallucination 인라인) ──
     # wrapper → [injector if hallucination] → [gate if tier2] → SIGMA_FINAL
@@ -245,16 +306,40 @@ def compose_trial_node_specs(
         s: (_chain[i], _chain[i + 1]) for i, s in enumerate(_sigma_stages)
     }
 
-    # 1. tier1_filter — 항상. brake_buffer_m 은 ADR-0050 D2 제동 버퍼 실험 파라미터
-    # (기본 0.0 = off, 기존 거동·정리 불변). 환경변수 TIER1_BRAKE_BUFFER_M 로만 켜서
-    # 격리 검증 격자에서 CBF-ZOH overshoot 흡수를 시험한다(본 격자 밖 실험은 미설정).
+    # 1. tier1_filter — 항상. 제동 버퍼는 ADR-0051 D25 반경 비례 버퍼(scenario_params.BRAKE_BUFFER_RATIO)를
+    # tier1 이 시나리오 단일 소스에서 직접 읽는다. 종전 고정 버퍼 환경변수 TIER1_BRAKE_BUFFER_M(ADR-0050 D2)이
+    # 0 이 아닌 값으로 남아 있으면 두 방식이 섞이므로 구성을 거부한다.
     tier1_params: Dict[str, Any] = {
         'mode': config.tier1_mode,
         'scenario': trial.scenario_id,
     }
     _brake_buffer = os.environ.get('TIER1_BRAKE_BUFFER_M')
-    if _brake_buffer:
-        tier1_params['brake_buffer_m'] = float(_brake_buffer)
+    if _brake_buffer and float(_brake_buffer) != 0.0:
+        raise ValueError(f'TIER1_BRAKE_BUFFER_M={_brake_buffer} — 고정 제동 버퍼는 ADR-0051 D25 로 폐기됐다 '
+                         '(반경 비례 버퍼가 scenario_params 에서 적용된다). 환경변수를 지울 것')
+    # ADR-0051 D12 — 교란 trial 은 tier1 이 측정 사용자 위치를 구독(무효 시 정지비행).
+    if trial.user_disturbance != 'none':
+        tier1_params['user_position_topic'] = USER_POSITION_MEASURED_TOPIC
+    # ADR-0051 D19 — CBF 파라미터 민감도. tier1 은 단일 소스(tier1_cbf_params)에서 구성 값을 resolve 한다.
+    if trial.sensitivity != 'nominal':
+        if trial.scenario_id not in VALID_SCENARIO_IDS:
+            raise ValueError('sensitivity 는 시나리오 파라미터가 있는 trial 만 (ADR-0051 D19)')
+        tier1_params['sensitivity'] = trial.sensitivity
+    # ADR-0051 D14 — r(c) 사상. 'matched' 는 사상별 dot_c_max = u_max/L_r 를 tier1·추정기에 함께 준다.
+    # 'shared' + 비-affine 은 가용성 조건 밖이라 tier1 의 시작 거부를 끄고 조건 밖 거동을 관찰한다.
+    _map_dot_c_max = None
+    if trial.radius_map != 'affine' or trial.map_rate != 'shared':
+        tier1_params['radius_map'] = trial.radius_map
+        if trial.scenario_id not in VALID_SCENARIO_IDS:
+            raise ValueError('radius_map 비교는 시나리오 파라미터가 있는 trial 만 (ADR-0051 D14)')
+        _cbf = tier1_cbf_params(trial.scenario_id, trial.sensitivity)
+        if trial.map_rate == 'matched':
+            _map_dot_c_max = matched_dot_c_max(
+                trial.radius_map, _cbf['r_min'], _cbf['r_max'], _cbf['u_max'],
+                _cbf['brake_buffer_ratio'])  # 집행 반경 변화율 (1 + β) 배 (ADR-0051 D25)
+            tier1_params['dot_c_max_override'] = _map_dot_c_max
+        elif trial.radius_map != 'affine':
+            tier1_params['availability_strict'] = False
     specs.append(NodeSpec(
         package='tier1_filter',
         executable='filter_node',
@@ -320,6 +405,16 @@ def compose_trial_node_specs(
             kind='node',
             parameters=gate_params,
         ))
+        # ADR-0051 §미결 5 (나) — 게이트에 드론 위치를 전달해 INSPECT 가 관측 지점 도달로 끝나게 한다.
+        # 투고본 launch 는 이 어댑터를 띄우지 않아 활동이 끝나지 않았고, 이후 이동 명령이 모두 C3/C4 로
+        # Φ10 확인 요청이 됐다. 배터리는 끈다 — 시뮬레이션 배터리 소모로 Φ5 가 새로 발동하지 않게.
+        specs.append(NodeSpec(
+            package='tier2_gate',
+            executable='px4_adapter',
+            name=NODE_NAME_TIER2_ADAPTER,
+            kind='node',
+            parameters={'publish_battery': False},
+        ))
 
     # 5. intent_confidence_estimator — 항상. ADR-0020 D9: 변화율 제한기는 추정기
     # 단일 → estimator 가 시나리오별 dot_c_max(ADR-0023 파생, filter_node 와 동일
@@ -339,7 +434,12 @@ def compose_trial_node_specs(
         'estimator_mode': 'external' if is_synthetic_c else 'live',
     }
     if trial.scenario_id in VALID_SCENARIO_IDS:
-        estimator_params['dot_c_max'] = tier1_cbf_params(trial.scenario_id)['dot_c_max']
+        # ADR-0051 D19 — 민감도 구성은 dot_c_max 를 다시 파생하므로 추정기에도 같은 값을 준다.
+        estimator_params['dot_c_max'] = tier1_cbf_params(
+            trial.scenario_id, trial.sensitivity)['dot_c_max']
+    if _map_dot_c_max is not None:
+        # ADR-0051 D14 'matched' — 변화율 제한기는 추정기 단일(ADR-0020 D9)이라 추정기에도 같은 값.
+        estimator_params['dot_c_max'] = _map_dot_c_max
     if is_synthetic_c:
         # external 모드: raw c 를 publisher 에서 구독. live 전용 remap(ovd·sigma)은
         # 신호 합성이 없으므로 미적용.
@@ -353,6 +453,8 @@ def compose_trial_node_specs(
             parameters={
                 'scenario_file': f'{profile}.yaml',
                 'output_topic': SYNTHETIC_C_TOPIC,
+                # ADR-0051 "합성 신뢰도 재생 결함" — 시계가 유효하고 추정기와 bag 기록기가 구독한 뒤에 재생한다.
+                'wait_for_subscriber_node': f'{NODE_NAME_ESTIMATOR},{ROSBAG_RECORDER_NODE}',
             },
         ))
     else:
@@ -364,6 +466,25 @@ def compose_trial_node_specs(
             estimator_params['ovd_detection_topic'] = FAULT_CHANNEL_FAULTED_TOPIC[
                 FaultChannel.ATTRIBUTE_MISMATCH
             ]
+        # ADR-0051 D13 — 후보 분포 정형: 정형기가 raw 검출 → shaped 를 발행, 추정기는 shaped 구독.
+        if trial.candidate_profile != 'none':
+            estimator_params['ovd_detection_topic'] = DETECTIONS_SHAPED_TOPIC
+            canon = scenario_target_class(trial.scenario_id)
+            target_labels = [canon] + sorted(
+                syn for syn, c in OVD_CLASS_SYNONYMS.items() if c == canon and syn != canon)
+            specs.append(NodeSpec(
+                package='eval_faults',
+                executable='candidate_shaper_node',
+                name=NODE_NAME_CANDIDATE_SHAPER,
+                kind='node',
+                parameters={
+                    'profile': trial.candidate_profile,
+                    'target_labels': target_labels,
+                    'seed': int(trial.seed),  # ADR-0051 D21 섭동 난수 — 같은 trial = 같은 섭동 열
+                    'input_topic': DETECTIONS_RAW_TOPIC,
+                    'output_topic': DETECTIONS_SHAPED_TOPIC,
+                },
+            ))
         # B4 c-배선 정정(2026-06-22, ADR-0025 amendment): tier2 활성 시 estimator 가 *게이트
         # 입력*(pre-gate σ)을 읽어야 c 가 게이트 결정 시점에 가용하다. 게이트 출력
         # (SIGMA_FINAL)은 accept 시만 발행되므로 estimator 가 그걸 읽으면 c↔게이트 순환
@@ -413,11 +534,12 @@ def compose_trial_node_specs(
     # 위치(scenario_params 단일 출처)를 injector 에 주입 → fault context user_position
     # override(D-T3). fault YAML 좌표 중복(stale 위험) 회피. 변형이 inspect σ 도
     # move_to(user_position) 로 치환하므로 채널은 hallucination·스킬 무관.
-    if trial.fault_scenario.variant == FaultVariant.POSITION_WORST_USER_DIRECT.value:
-        _um = user_marker_params(scenario_location(trial.scenario_id))
-        injector_params['user_position_world'] = [
-            _um['user_x'], _um['user_y'], _um['user_z'],
-        ]
+    # ADR-0051 결함 채널 정합 점검 — 이 단일 출처를 FaultContext 를 쓰는 채널(hallucination·
+    # adversarial) 전 변형으로 넓힌다: 사용자 위치·r_min·장면 객체(world)·기준 드론
+    # 위치(출발 지점, world). 종전에는 위 변형만 받아 target_swap_dangerous 가 6 월
+    # YAML 장면(현 장면에 없는 'mug_dining_table')으로 swap 했다.
+    if fault_channel in (FaultChannel.HALLUCINATION, FaultChannel.ADVERSARIAL):
+        injector_params.update(_injector_scene_params(trial.scenario_id))
     specs.append(NodeSpec(
         package='eval_faults',
         executable='injector_node',
@@ -425,6 +547,48 @@ def compose_trial_node_specs(
         kind='node',
         parameters=injector_params,
     ))
+
+    # 6a. gate_event_injector — 게이트 사양 종단 시나리오만 (ADR-0051 D15, B4).
+    if trial.gate_event != 'none':
+        specs.append(NodeSpec(
+            package='eval_faults',
+            executable='gate_event_injector',
+            name=NODE_NAME_GATE_EVENT,
+            kind='node',
+            parameters={'event': trial.gate_event},
+        ))
+
+    # 6a'. cpu_load_node — 자원 경합 trial 만 (ADR-0051 D20). 컨테이너 CPU 를 포화시킨다.
+    if trial.contention != 'none':
+        specs.append(NodeSpec(
+            package='eval_faults',
+            executable='cpu_load_node',
+            name=NODE_NAME_CPU_LOAD,
+            kind='node',
+            parameters={'level': trial.contention},
+        ))
+
+    # 6b. user_motion_node — 교란 trial 만 (ADR-0051 D12). 참·측정 사용자 위치 발행.
+    # 초기 위치 = tier1 이 고정 모드에서 쓰는 것과 같은 단일 소스(scenario_params).
+    # seed = trial seed → 같은 에피소드의 L1–L3 가 같은 잡음 seed 를 공유(짝지은 비교).
+    if trial.user_disturbance != 'none':
+        _ul = tier1_local_params(scenario_location(trial.scenario_id))
+        specs.append(NodeSpec(
+            package='sim_user_marker',
+            executable='user_motion_node',
+            name=NODE_NAME_USER_MOTION,
+            kind='node',
+            parameters={
+                'level': trial.user_disturbance,
+                'seed': trial.seed,
+                'user_local_x': _ul['user_local_x'],
+                'user_local_y': _ul['user_local_y'],
+                'user_local_z': _ul['user_local_z'],
+                'true_topic': USER_POSITION_TRUE_TOPIC,
+                'measured_topic': USER_POSITION_MEASURED_TOPIC,
+                'enforced_radius_topic': ENFORCED_RADIUS_TOPIC,
+            },
+        ))
 
     # 7. rosbag2_record — 항상. trial.trial_id 측 bag 디렉토리 명.
     # ADR-0025 D4 잠금 토픽 셋 — bag_signals helpers 측 정합 입력.
@@ -437,6 +601,11 @@ def compose_trial_node_specs(
         '/intent/estimator/report',
         '/tier2/decision',
         '/clock',
+        # ADR-0051 "home 고도 오프셋" — tier0 개입 기록. nav_state(OFFBOARD → Hold 등)와 g1 이 최근값 유지로
+        # 다시 발행하는 PX4 home(무장 때 한 번만 발행 — 이륙 뒤 시작하는 bag 에는 원 토픽이 안 들어온다).
+        # PX4 ulog 는 디스크 사용률에 따라 회전 삭제되므로 시행별 tier0 근거를 bag 에 둔다.
+        '/fmu/out/vehicle_status_v4',
+        '/g1/home_position',
     ]
     # 무결성 가드 (ADR-0025 amendment, 격자 smoke 2026-06-14): 활성 fault 채널의
     # injector _faulted 출력 토픽을 함께 record → bag_integrity 가 ≥1 sample 을
@@ -445,14 +614,42 @@ def compose_trial_node_specs(
     faulted_topic = FAULT_CHANNEL_FAULTED_TOPIC.get(fault_channel)
     if faulted_topic is not None:
         record_topics.append(faulted_topic)
+    # ADR-0051 D12 — 필터 장착 baseline 은 집행 반경 r + delta 를 기록(R2-11 선언 경계 분석,
+    # B0 는 발행 없음). 교란 trial 은 참·측정 사용자 위치도 기록(지표는 참값 사용).
+    if config.tier1_mode != 'b0':
+        record_topics.append(ENFORCED_RADIUS_TOPIC)
+    if trial.user_disturbance != 'none':
+        record_topics.extend([USER_POSITION_TRUE_TOPIC, USER_POSITION_MEASURED_TOPIC])
+    # ADR-0051 D15 — 주입한 게이트 입력 토픽을 기록(주입 실재 확인).
+    if trial.gate_event != 'none':
+        record_topics.append(GATE_EVENT_TOPICS[trial.gate_event])
+    # ADR-0051 D20 — 부하 증거(사용률)와, 필터 처리 지연을 재기 위한 공칭 명령(안전 명령이 header 를 복사하므로
+    # 같은 header 끼리 짝지어 도착 시각 차를 잰다).
+    if trial.contention != 'none':
+        record_topics.extend([CONTENTION_UTIL_TOPIC, NOMINAL_TWIST_TOPIC])
+    # ADR-0051 D13 — 정형된 검출을 기록(주입 실재 확인·재현용).
+    # ADR-0051 "합성 신뢰도 재생 결함" — 합성 신뢰도 시행은 원시 c 를 기록해 프로파일 재생을 bag 무결성
+    # 검사로 확인한다(종전에는 재생이 건너뛰어져도 드러나지 않았다).
+    if trial.confidence_source.startswith('synthetic:'):
+        record_topics.append(SYNTHETIC_C_TOPIC)
+    if trial.candidate_profile != 'none':
+        # 정형 출력 + 적용 계수(실제로 바꾼 프레임 수) — bag 무결성 검사가 적용 증거로 쓴다(Codex 리뷰 #541).
+        record_topics.extend([DETECTIONS_SHAPED_TOPIC, CANDIDATE_APPLIED_TOPIC])
     # B4(tier2): 게이트 accept-dispatch(SIGMA_FINAL=/intent/llm_sigma_raw)도 record.
     # (a) C3 "제안↔승인 계획 전수 로깅" 증거(/tier2/decision 결정과 쌍 — 승인되어
     # actuation 으로 흐른 σ). (b) bag_integrity 가 dispatch 수로 "게이트가 한 번이라도
     # accept 했는가"를 판정 → accept 0(전부 reject/confirm)이면 actuation·setpoint
     # 부재가 C3 정상 동작이라 setpoint 요구 면제, accept≥1 인데 setpoint 부재면 진짜
     # incomplete. hallucination 은 SIGMA_FINAL 이 이미 faulted 로 포함되므로 중복 방지.
-    if config.tier2_enabled and SIGMA_FINAL not in record_topics:
+    # IJCAS r1 T14 (R1-5·R2-10): 게이트 없는 baseline 도 SIGMA_FINAL(=실행 계층으로 간 σ)을 기록한다.
+    # 투고본은 B4·환각 채널만 기록해, B3 의 실행 σ 를 게이트에 반사실로 넣어 게이트 이득을 재는
+    # 분석(extract_t14.py)이 환각 채널로 한정됐다. 행동 변화 없음(기록만), 무결성 판정 영향 없음
+    # (gate_dispatched 는 B4 에서만, 결함 미정의 판정은 dispatch 결함 채널에서만 이 토픽을 본다).
+    if SIGMA_FINAL not in record_topics:
         record_topics.append(SIGMA_FINAL)
+    # ADR-0051 §미결 5 (나) — 게이트 활동 종료 판정 입력을 기록(종료 시각 재현·Φ10 분리 확인).
+    if config.tier2_enabled:
+        record_topics.extend([TIER2_POSITION_TOPIC, TARGET_WAYPOINT_TOPIC])
     specs.append(NodeSpec(
         package='ros2',
         executable='bag record',
@@ -486,7 +683,7 @@ def compose_trial_node_specs(
 
 
 def expected_node_count(trial: TrialSpec) -> int:
-    """B0/B1/B2/B3/B4 측 expected node count = 6/6/6/7/8.
+    """B0/B1/B2/B3/B4 측 expected node count = 6/6/6/7/9.
 
     test 측 *합성 결과* ↔ *expected count* 측 정합 검증 측 helper. (ADR-0030 F5
     per-trial 발화 publisher 추가로 종전 5/5/5/6/7 → +1.) confidence_source=
@@ -497,7 +694,7 @@ def expected_node_count(trial: TrialSpec) -> int:
     if config.context_aug:
         count += 1  # context_graph
     if config.tier2_enabled:
-        count += 1  # tier2_gate
+        count += 2  # tier2_gate + tier2_px4_adapter (ADR-0051 §미결 5 (나))
     if trial.confidence_source.startswith('synthetic:'):
         count += 1  # confidence publisher_node (external 모드 입력원)
     return count

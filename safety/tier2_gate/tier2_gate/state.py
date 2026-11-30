@@ -49,6 +49,9 @@ class GateSession:
     drone_pos_enu: tuple[float, float, float] | None = None
     dock_pos_enu: tuple[float, float, float] = (0.0, 0.0, 0.0)
     target_poses: dict[str, tuple[float, float, float]] = field(default_factory=dict)
+    # 실행 계층(sigma_bridge)이 현재 명령으로 낸 최신 목표 지점 — INSPECT 종료 기준
+    # (ADR-0051 §미결 5 결정 (나)). inspect ACCEPT 때 비우고, 그 뒤 들어온 목표 지점만 쓴다.
+    viewpoint_enu: tuple[float, float, float] | None = None
     settle_started_at: float | None = None
 
     battery_pct: float = 100.0
@@ -97,6 +100,7 @@ class GateSession:
         # activity 전이 — ADR-0019 D3 의 in-progress 상태 시작.
         if sigma == 'inspect':
             self.activity = Activity.INSPECT
+            self.viewpoint_enu = None
             self.settle_started_at = None
         elif sigma == 'return_to_dock':
             self.activity = Activity.RETURN
@@ -164,12 +168,16 @@ class GateSession:
                 self.activity = Activity.IDLE
 
     def _inspect_target_pose(self) -> tuple[float, float, float] | None:
-        """현재 INSPECT 의 viewpoint 좌표 — target_poses 에서 조회.
+        """현재 INSPECT 의 viewpoint 좌표.
 
-        target_poses 는 launch 파라미터로 주입 (known_objects 별 ENU 좌표).
-        viewpoint enum (overview/close/top) 은 1차 시안에선 무시 — 같은 좌표 사용.
-        후속 PR 에서 viewpoint 별 좌표 분리 가능.
+        실행 계층의 목표 지점(viewpoint_enu)이 있으면 그것을 쓴다. inspect 는 객체 자체가
+        아니라 객체를 바라보는 관측 지점(standoff)으로 비행하므로, 객체 좌표로는 도달 판정이
+        나지 않아 활동이 끝나지 않았다(투고본 Φ10 확인 요청 49 건 전부, ADR-0051 §미결 5).
+        목표 지점을 아직 받지 못했으면 종전대로 target_poses(launch 파라미터, known_objects
+        별 ENU 좌표)로 조회한다. viewpoint enum (overview/close/top) 은 쓰지 않는다.
         """
+        if self.viewpoint_enu is not None:
+            return self.viewpoint_enu
         if self.theta_prev is None:
             return None
         target_id = self.theta_prev.get('target_id')

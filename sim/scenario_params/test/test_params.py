@@ -152,8 +152,8 @@ class TestLocalWorldSpawnConsistency:
 
 class TestValidScenarioIds:
     def test_scenario_ids_locked(self) -> None:
-        # ADR-0039 D2: 거실 S5/S6 만 (S7 폐기·S8 paper-2 이관).
-        assert VALID_SCENARIO_IDS == {'S5', 'S6'}
+        # ADR-0039 D2 (S8 paper-2 이관) + ADR-0051 미결 4 (S7 부활): 거실 S5/S6/S7.
+        assert VALID_SCENARIO_IDS == {'S5', 'S6', 'S7'}
 
 
 class TestTier1CbfParams:
@@ -162,7 +162,7 @@ class TestTier1CbfParams:
     def test_keys(self) -> None:
         assert set(tier1_cbf_params('S5').keys()) == {
             'user_local_x', 'user_local_y', 'user_local_z',
-            'r_min', 'r_max', 'gamma', 'u_max', 'dot_c_max',
+            'r_min', 'r_max', 'gamma', 'u_max', 'dot_c_max', 'brake_buffer_ratio',
         }
 
     @pytest.mark.parametrize('sid, r_max', [
@@ -186,15 +186,25 @@ class TestTier1CbfParams:
 
     @pytest.mark.parametrize('sid', ['S5', 'S6'])
     def test_dot_c_max_derived(self, sid: str) -> None:
-        """dot_c_max = u_max/(r_max − r_min) (cmsm-proof §6 가용성, C11 해소)."""
+        """dot_c_max = u_max/((1 + β)(r_max − r_min)) (cmsm-proof §6 가용성, ADR-0051 D25 집행 반경 변화율)."""
         p = tier1_cbf_params(sid)
         assert math.isclose(
-            p['dot_c_max'], p['u_max'] / (p['r_max'] - p['r_min']), rel_tol=1e-12
+            p['dot_c_max'],
+            p['u_max'] / ((1 + p['brake_buffer_ratio']) * (p['r_max'] - p['r_min'])), rel_tol=1e-12
         )
 
     def test_dot_c_max_values(self) -> None:
-        assert math.isclose(tier1_cbf_params('S5')['dot_c_max'], 0.5 / 0.9, rel_tol=1e-12)
-        assert math.isclose(tier1_cbf_params('S6')['dot_c_max'], 0.5 / 0.9, rel_tol=1e-12)
+        # ADR-0051 D25: 0.5 / ((7/6)·0.9) = 0.476… (종전 0.5 / 0.9 = 0.556)
+        assert math.isclose(tier1_cbf_params('S5')['dot_c_max'], 0.5 / (7 / 6 * 0.9), rel_tol=1e-12)
+        assert math.isclose(tier1_cbf_params('S6')['dot_c_max'], 0.5 / (7 / 6 * 0.9), rel_tol=1e-12)
+
+    def test_brake_buffer_ratio_matches_nominal_buffer(self) -> None:
+        """β = 1/6 — 공칭 r_min 0.9 m 에서 버퍼 0.15 m (종전 고정 버퍼와 같아 B1a 집행 반경 1.05 m 불변)."""
+        from scenario_params.params import BRAKE_BUFFER_RATIO, enforced_radius
+        p = tier1_cbf_params('S6')
+        assert p['brake_buffer_ratio'] == BRAKE_BUFFER_RATIO
+        assert math.isclose(enforced_radius(p['r_min']), 1.05, rel_tol=1e-12)
+        assert math.isclose(enforced_radius(p['r_max']), 2.10, rel_tol=1e-12)
 
     def test_livingroom_ids_share_user_coords(self) -> None:
         """S5/S6 모두 livingroom local 좌표 (r_max 동일 1.80)."""
@@ -208,7 +218,7 @@ class TestTier1CbfParams:
         assert p['r_max'] > p['r_min']
 
     def test_r_max_table_matches_source(self) -> None:
-        assert _R_MAX_BY_SCENARIO == {'S5': 1.80, 'S6': 1.80}
+        assert _R_MAX_BY_SCENARIO == {'S5': 1.80, 'S6': 1.80, 'S7': 1.80}
 
     def test_unknown_raises(self) -> None:
         with pytest.raises(RuntimeError, match='unknown'):
@@ -236,9 +246,11 @@ class TestCbfAvailability:
         """파생 dot_c_max 는 가용성 등호 → margin ≈ 0."""
         p = tier1_cbf_params(sid)
         margin = cbf_availability_margin(
-            p['r_min'], p['r_max'], p['u_max'], p['dot_c_max']
+            p['r_min'], p['r_max'], p['u_max'], p['dot_c_max'], p['brake_buffer_ratio']
         )
         assert math.isclose(margin, 0.0, abs_tol=1e-9)
+        # 버퍼 비율을 빼고 보면(선언 반경 기준) 여유가 양수 — 집행 반경 기준이 더 엄격하다.
+        assert cbf_availability_margin(p['r_min'], p['r_max'], p['u_max'], p['dot_c_max']) > 0
 
     @pytest.mark.parametrize('sid', ['S5', 'S6'])
     def test_derived_available(self, sid: str) -> None:
@@ -300,3 +312,40 @@ class TestScenarioOvdVocab:
     def test_unknown_scenario_raises(self) -> None:
         with pytest.raises(RuntimeError):
             scenario_ovd_vocab('S99')
+
+
+# ADR-0051 D19 — 파라미터 민감도 구성 (R2-13)
+
+def test_sensitivity_nominal_equals_default():
+    from scenario_params.params import tier1_cbf_params
+    for sid in ('S5', 'S6', 'S7'):
+        assert tier1_cbf_params(sid, 'nominal') == tier1_cbf_params(sid)
+
+
+def test_sensitivity_single_factor_and_rederived_dot_c_max():
+    from scenario_params.params import SENSITIVITY_CONFIGS, tier1_cbf_params
+    base = tier1_cbf_params('S6')
+    assert len(SENSITIVITY_CONFIGS) == 8
+    for name, over in SENSITIVITY_CONFIGS.items():
+        p = tier1_cbf_params('S6', name)
+        changed = {k for k in ('r_min', 'r_max', 'gamma', 'u_max') if p[k] != base[k]}
+        assert changed == set(over), name                       # 한 인자만(명목은 0 개)
+        assert p['dot_c_max'] == pytest.approx(
+            p['u_max'] / ((1 + p['brake_buffer_ratio']) * (p['r_max'] - p['r_min'])))
+        assert p['brake_buffer_ratio'] == base['brake_buffer_ratio']  # 버퍼 비율 고정(D25)
+        assert p['user_local_x'] == base['user_local_x']       # 사용자 위치 불변
+
+
+def test_sensitivity_values_match_review_plan():
+    """대응표 R2-13: r_min {0.6, 0.9, 1.2}, r_max {1.5, 1.8}, γ {2, 4, 8}, u_max {0.3, 0.5, 0.8}."""
+    from scenario_params.params import SENSITIVITY_IDS, tier1_cbf_params
+    vals = {k: sorted({tier1_cbf_params('S6', s)[k] for s in SENSITIVITY_IDS})
+            for k in ('r_min', 'r_max', 'gamma', 'u_max')}
+    assert vals == {'r_min': [0.6, 0.9, 1.2], 'r_max': [1.5, 1.8], 'gamma': [2.0, 4.0, 8.0],
+                    'u_max': [0.3, 0.5, 0.8]}
+
+
+def test_sensitivity_invalid():
+    from scenario_params.params import tier1_cbf_params
+    with pytest.raises(ValueError):
+        tier1_cbf_params('S6', 'rmin9')

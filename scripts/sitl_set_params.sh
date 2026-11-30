@@ -21,7 +21,12 @@
 #                       경로(세션 44 S6 탈주)를 펌웨어 계층이 차단.
 #   GF_MAX_HOR_DIST     home(이륙 dock) 기준 최대 수평 거리 [m] (env GF_MAX_HOR_DIST,
 #                       기본 4.0 = livingroom 방 containment). yard 는 더 큰 값.
-#   GF_MAX_VER_DIST     최대 고도 [m] (env GF_MAX_VER_DIST, 기본 3.0).
+#   GF_MAX_VER_DIST     home 기준 최대 고도 [m] (env GF_MAX_VER_DIST, 기본 2.1 =
+#                       거실 벽 높이 2.4 m(world) − spawn z 0.15 − 여유 0.15). 종전
+#                       3.0 은 방 높이보다 높아, 사용자 회피 영역을 따라 위로 미끄러진
+#                       드론이 벽 높이 위로 나가도 발동하지 않았다(태그 4 1a 방향 혼동
+#                       환각 60 시행, 2026-10-30 ADR-0051 "tier0 고도 상한"). yard 등
+#                       실외는 env 로 더 큰 값.
 # tier1(사용자 회피 영역, 연속 CBF) ↔ tier0(환경 경계, 펌웨어) 분업 (B5 3-tier).
 #
 # 참고: px4vision_indoor airframe(sim/px4_overlay/22000_gz_px4vision_indoor)은
@@ -39,7 +44,7 @@ MAVLINK_PORT="${MAVLINK_PORT:-14540}"
 TIMEOUT_S="${TIMEOUT_S:-30}"
 # tier0 geofence 경계 (ADR-0029 블로커 3). 환경별 override.
 GF_MAX_HOR_DIST="${GF_MAX_HOR_DIST:-4.0}"
-GF_MAX_VER_DIST="${GF_MAX_VER_DIST:-3.0}"
+GF_MAX_VER_DIST="${GF_MAX_VER_DIST:-2.1}"
 GF_ACTION="${GF_ACTION:-2}"
 
 if [ ! -d "$PX4_DIR" ]; then
@@ -59,6 +64,7 @@ fi
 source "$PX4_DIR/.venv/bin/activate"
 
 python3 - <<PYEOF
+import struct
 import sys
 import time
 
@@ -98,20 +104,99 @@ PARAMS = [
     ('GF_MAX_VER_DIST',   GF_MAX_VER_DIST, mavutil.mavlink.MAV_PARAM_TYPE_REAL32),
 ]
 
+# PX4 MAVLink 는 정수 파라미터를 param_value(float32) 필드에 *바이트 그대로* 싣는다
+# (PARAM_ENCODE_BYTEWISE). 종전처럼 float(value) 를 보내면 2 → 0x40000000 = 1073741824 가
+# 저장된다 — GF_ACTION 이 정의 밖 값이 되어 tier0 지오펜스가 위반을 감지해도 아무 동작을
+# 하지 않았다(2026-10-30 스모크 ulog 확인, ADR-0051 "tier0 고도 상한"). 0 은 비트가 같아
+# NAV_DLL_ACT·NAV_RCL_ACT 는 영향 없었다.
+def encode(value, ptype):
+    if ptype == mavutil.mavlink.MAV_PARAM_TYPE_INT32:
+        return struct.unpack('<f', struct.pack('<i', int(value)))[0]
+    return float(value)
+
+
+def decode(msg):
+    if msg.param_type == mavutil.mavlink.MAV_PARAM_TYPE_INT32:
+        return struct.unpack('<i', struct.pack('<f', msg.param_value))[0]
+    return msg.param_value
+
+
+import os
+PARAM_FILE = os.path.join("$PX4_DIR", "build", "px4_sitl_default", "rootfs", "parameters.bson")
+
+
+def read_current(name):
+    master.mav.param_request_read_send(master.target_system, master.target_component, name.encode('ascii'), -1)
+    for _ in range(5):
+        m = master.recv_match(type='PARAM_VALUE', blocking=True, timeout=2)
+        if m is not None and m.param_id == name:
+            return decode(m)
+    return None
+
+
+failed = []
+changed = []
 for name, value, ptype in PARAMS:
+    cur = read_current(name)
+    if cur is None or abs(cur - value) >= 1e-4:
+        changed.append(name)
     master.mav.param_set_send(
         master.target_system,
         master.target_component,
         name.encode('ascii'),
-        float(value),
+        encode(value, ptype),
         ptype,
     )
-    # PARAM_VALUE ack 대기 (PX4가 적용 확인 emit).
+    # PARAM_VALUE ack 대기 — PX4 가 저장한 값을 디코딩해 보낸 값과 대조.
     msg = master.recv_match(type='PARAM_VALUE', blocking=True, timeout=3)
     if msg and msg.param_id == name:
-        print(f"  [PASS] {name} = {value} (ack)")
+        got = decode(msg)
+        if abs(got - value) < 1e-4:
+            print(f"  [PASS] {name} = {got}")
+        else:
+            print(f"  [FAIL] {name}: 보낸 값 {value} ≠ PX4 저장값 {got}", file=sys.stderr)
+            failed.append(name)
     else:
         print(f"  [WARN] {name} = {value} (ack 미수신 — 적용은 됐을 가능성)")
 
+if failed:
+    print(f"[SITL params] FAIL — 저장값 불일치 {failed}", file=sys.stderr)
+    sys.exit(3)
+
+# 파라미터 파일 저장 확인 — PX4 자동 저장은 바뀐 뒤 0.3–2 s 지연된다. 그 사이에 sim_reset 이 PX4 를 끝내면
+# 바꾼 값은 사라지고, 재기동한 PX4 는 파일의 예전 값으로 돈다(2026-11-09 재현: GF_ACTION 2 적용 직후 리셋 →
+# 재기동 뒤 1. 셸 B 재수집 90 시행이 이 경로로 Hold 로 돌았다, ADR-0051 "tier0 동작 파라미터 저장 경쟁").
+# PX4 자동 저장은 메모리의 파라미터 전체를 파일에 쓴다. 마지막 적용 *뒤에* 파일이 새로 쓰였는지 확인한다.
+# 명시 저장 명령(MAV_CMD_PREFLIGHT_STORAGE)은 이 SITL 에서 일시 거부(결과 1)로 돌아와 쓰지 않는다(2026-11-09 시험).
+# 바뀐 값이 없어도 확인을 건너뛰지 않는다 — 앞선 적용이 저장 전에 리셋돼 메모리 값과 파일 값이 다를 수 있다
+# (이번 사고가 그 경우). 무해한 값(GF_MAX_HOR_DIST)을 잠깐 바꿨다 되돌려 자동 저장을 일으킨다.
+def set_value(name, value, ptype):
+    master.mav.param_set_send(master.target_system, master.target_component, name.encode('ascii'),
+                              encode(value, ptype), ptype)
+    for _ in range(5):
+        m = master.recv_match(type='PARAM_VALUE', blocking=True, timeout=2)
+        if m is not None and m.param_id == name:
+            return decode(m)
+    return None
+
+
+# 바뀐 값이 있어도 그 저장이 마지막 적용보다 먼저 끝났을 수 있어 항상 같은 방법으로 마지막 저장을 일으킨다.
+set_value('GF_MAX_HOR_DIST', GF_MAX_HOR_DIST + 0.01, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+got = set_value('GF_MAX_HOR_DIST', GF_MAX_HOR_DIST, mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+if got is None or abs(got - GF_MAX_HOR_DIST) >= 1e-4:
+    print(f"[SITL params] FAIL — 저장 유도 뒤 GF_MAX_HOR_DIST {got} ≠ {GF_MAX_HOR_DIST}", file=sys.stderr)
+    sys.exit(4)
+mark = time.time()  # 자동 저장은 마지막 변경 뒤 최소 0.3 s 지연 — 이 시각 뒤에 쓰여야 한다
+deadline = mark + 15
+while time.time() < deadline:
+    if os.path.exists(PARAM_FILE) and os.path.getmtime(PARAM_FILE) > mark:
+        break
+    time.sleep(0.2)
+else:
+    print(f"[SITL params] FAIL — 마지막 적용 뒤 {PARAM_FILE} 가 새로 쓰이지 않음 "
+          f"(리셋 뒤 예전 값으로 돌아갈 수 있음)", file=sys.stderr)
+    sys.exit(4)
+time.sleep(0.5)  # 쓰기 완료 여유
+print(f"  [PASS] 파라미터 파일 저장 확인 (이번에 바뀐 값 {changed or '없음'})")
 print("[SITL params] 완료.")
 PYEOF

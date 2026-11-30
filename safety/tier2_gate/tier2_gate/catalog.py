@@ -185,3 +185,14 @@ def _validate_ask_user(theta: Mapping[str, Any]) -> ValidationResult:
         if not isinstance(options, list) or any(not isinstance(o, str) for o in options):
             return ValidationResult(False, 'CC-2: ask_user.options must be list[str]')
     return ValidationResult(True)
+
+
+def normalize_theta(theta: dict) -> dict:
+    """move_to.position 같은 list → tuple 정규화 (JSON 라운드트립 후 type 일치).
+
+    gate_node 의 명령 처리와 사양 시나리오 host 재생(spec_scenarios)이 함께 쓴다(ROS 의존 없음).
+    """
+    out = dict(theta)
+    if 'position' in out and isinstance(out['position'], list):
+        out['position'] = tuple(float(v) for v in out['position'])
+    return out

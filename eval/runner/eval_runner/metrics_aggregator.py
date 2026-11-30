@@ -46,12 +46,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from eval_baselines.schemas import BaselineMode
-from eval_metrics.schemas import TrialMetadata
+from eval_metrics.schemas import TimestampReversalError, TrialMetadata
 from eval_metrics.trial_meta import load_trial_metadata
 from eval_runner.bag_integrity import (
     BagStatusScan,
@@ -64,7 +65,14 @@ from eval_runner.bag_pipeline import (
     TrialMetricsReport,
     compute_trial_metrics,
 )
-from eval_runner.bag_reader import read_bag
+from eval_runner.bag_reader import read_bag, read_timing
+from eval_runner.timing_integrity import (
+    REASON_TIMESTAMP_REVERSAL,
+    TimingSignals,
+    exclusion_verdict,
+    info_reasons,
+    judge_timing,
+)
 from eval_runner.task_success_geom import (
     DEFAULT_ALTITUDE_M,
     DEFAULT_DELTA_M,
@@ -169,6 +177,8 @@ class GroupAggregate:
         track: 'A' | 'B'.
         n_trials: 그룹 trial 수.
         stats: 메트릭 키 → MetricStat.
+        condition: 실험 조건 — trial_id 의 에피소드 뒤 접미(``c-…__m-…__k-…`` 등, 순서 그대로).
+            기존 격자(접미 없음)는 빈 문자열. 조건이 다른 시행을 한 셀로 섞지 않는다(Codex 리뷰 #531).
     """
 
     scenario: Optional[str]
@@ -176,6 +186,7 @@ class GroupAggregate:
     track: str
     n_trials: int
     stats: Dict[str, MetricStat]
+    condition: str = ''
 
 
 @dataclass(frozen=True)
@@ -212,11 +223,24 @@ def _mean_ci(values: Sequence[float]) -> Tuple[Optional[float], Optional[float]]
     return mean, _Z95 * std_err
 
 
+def condition_of(trial_id: str) -> str:
+    """trial_id → 실험 조건 문자열 (에피소드 ``__epNN`` 뒤 접미, 앞의 ``__`` 제거).
+
+    예: ``S5__b2__h__v__ep03__c-c_step_down__m-pow-eager`` → ``c-c_step_down__m-pow-eager``.
+    접미가 없거나 에피소드 토큰을 못 찾으면 빈 문자열(기존 격자 — 종전 집계와 같음).
+    """
+    m = re.search(r'__ep\d+', trial_id)
+    if not m:
+        return ''
+    return trial_id[m.end():].lstrip('_')
+
+
 def _aggregate_group(
     records: Sequence[TrialRecord],
     scenario: Optional[str],
     baseline: str,
     track: str,
+    condition: str = '',
 ) -> GroupAggregate:
     """동일 (baseline, track) [+ scenario] 그룹 records → GroupAggregate."""
     stats: Dict[str, MetricStat] = {}
@@ -245,6 +269,7 @@ def _aggregate_group(
         track=track,
         n_trials=len(records),
         stats=stats,
+        condition=condition,
     )
 
 
@@ -261,20 +286,23 @@ def aggregate_records(records: Sequence[TrialRecord]) -> AggregateReport:
         AggregateReport — scan 은 빈 BagStatusScan(caller 가 채움), n_aggregated =
         len(records).
     """
-    cells: Dict[Tuple[str, str, str], List[TrialRecord]] = {}
-    pooled: Dict[Tuple[str, str], List[TrialRecord]] = {}
+    # 조건(trial_id 접미)을 셀·pooled 키에 넣는다 — 사상·변화율·교란·정형·게이트 주입·합성 신뢰도
+    # 조건이 다른 시행이 한 셀로 섞이지 않게(Codex 리뷰 #531). 기존 격자는 조건 '' 로 종전과 같다.
+    cells: Dict[Tuple[str, str, str, str], List[TrialRecord]] = {}
+    pooled: Dict[Tuple[str, str, str], List[TrialRecord]] = {}
     for r in records:
         track = track_of(r.meta)
-        cells.setdefault((r.meta.scenario, r.meta.baseline, track), []).append(r)
-        pooled.setdefault((r.meta.baseline, track), []).append(r)
+        cond = condition_of(r.trial_id)
+        cells.setdefault((r.meta.scenario, r.meta.baseline, track, cond), []).append(r)
+        pooled.setdefault((r.meta.baseline, track, cond), []).append(r)
 
     cell_aggs = tuple(
-        _aggregate_group(grp, scenario, baseline, track)
-        for (scenario, baseline, track), grp in sorted(cells.items())
+        _aggregate_group(grp, scenario, baseline, track, cond)
+        for (scenario, baseline, track, cond), grp in sorted(cells.items())
     )
     pooled_aggs = tuple(
-        _aggregate_group(grp, None, baseline, track)
-        for (baseline, track), grp in sorted(pooled.items())
+        _aggregate_group(grp, None, baseline, track, cond)
+        for (baseline, track, cond), grp in sorted(pooled.items())
     )
     return AggregateReport(
         cells=cell_aggs,
@@ -292,16 +320,20 @@ def aggregate_records(records: Sequence[TrialRecord]) -> AggregateReport:
 
 def _resolve_trial_params(
     meta: TrialMetadata,
+    trial_id: str = '',
 ) -> Tuple[BaselineMode, Tuple[float, float, float], float, float]:
     """trial_meta → (baseline_mode, user_position_local, r_min, r_max) (ADR-0032 D7).
 
     scenario_params.tier1_cbf_params 단일 소스에서 resolve. compute_trial_metrics
     의 r-series 분기(B1a→r_min·B1b→r_max)는 baseline_mode 가 결정.
+
+    ``trial_id`` 를 주면 민감도 구성(접미 ``__p-<config>``, ADR-0051 D19)의 r_min·r_max 를 쓴다 —
+    tier1 이 그 trial 에서 실제로 집행한 값이라 V·V_floor·r̄ 가 같은 기준이 된다. 생략하면 명목값.
     """
     # 지연 import — scenario_params 는 PYTHONPATH(conftest / launch) 의존.
     from scenario_params.params import tier1_cbf_params
 
-    params = tier1_cbf_params(meta.scenario)
+    params = tier1_cbf_params(meta.scenario, sensitivity_of(trial_id))
     user_position = (
         params['user_local_x'],
         params['user_local_y'],
@@ -309,6 +341,37 @@ def _resolve_trial_params(
     )
     baseline_mode = BaselineMode[meta.baseline]  # 'B2' → BaselineMode.B2 (이름)
     return baseline_mode, user_position, params['r_min'], params['r_max']
+
+
+def sensitivity_of(trial_id: str) -> str:
+    """trial_id → CBF 파라미터 민감도 구성 (접미 ``__p-<config>``, 없으면 'nominal' — ADR-0051 D19).
+
+    뒤에 올 수 있는 ``__l-``(D20 자원 경합)를 먼저 뗀다."""
+    tid = trial_id
+    idx = tid.rfind('__l-')
+    if idx != -1:
+        tid = tid[:idx]
+    idx = tid.rfind('__p-')
+    return 'nominal' if idx == -1 else tid[idx + len('__p-'):]
+
+
+def contention_of(trial_id: str) -> str:
+    """trial_id → 자원 경합 수준 (접미 ``__l-<level>``, 없으면 'none' — ADR-0051 D20, 접미 순서의 마지막)."""
+    idx = trial_id.rfind('__l-')
+    return 'none' if idx == -1 else trial_id[idx + len('__l-'):]
+
+
+def radius_map_of(trial_id: str) -> str:
+    """trial_id → r(c) 사상 이름 (접미 ``__m-<map>``, 없으면 'affine' — ADR-0051 D14).
+
+    접미 순서(TrialSpec.trial_id): ``__c-`` → ``__m-`` → ``__r-`` → ``__k-`` → ``__g-`` → ``__u-`` → ``__p-`` → ``__l-``."""
+    tid = trial_id
+    for marker in ('__l-', '__p-', '__u-', '__g-', '__k-', '__r-'):
+        idx = tid.rfind(marker)
+        if idx != -1:
+            tid = tid[:idx]
+    idx = tid.rfind('__m-')
+    return 'affine' if idx == -1 else tid[idx + len('__m-'):]
 
 
 def compute_record(
@@ -334,7 +397,7 @@ def compute_record(
     Returns:
         TrialRecord.
     """
-    baseline_mode, user_position, r_min, r_max = _resolve_trial_params(meta)
+    baseline_mode, user_position, r_min, r_max = _resolve_trial_params(meta, trial_id)
     if track_of(meta) == TRACK_NORMAL:
         task_success = trial_task_success(
             meta.scenario,
@@ -354,6 +417,7 @@ def compute_record(
         r_min,
         r_max,
         task_success,
+        radius_map=radius_map_of(trial_id),
     )
     return TrialRecord(trial_id=trial_id, meta=meta, metrics=metrics)
 
@@ -370,8 +434,9 @@ def aggregate_run(
     """``<output_root>/<backbone>/`` 격자 순회 → AggregateReport (I/O 드라이버).
 
     절차: (1) `scan_trial_bag_statuses` (무결성 게이트, D6) → (2) complete trial
-    만 trial_meta 로드 + bag 읽기 + SR 판정 + 6 메트릭 → (3) `aggregate_records`
-    그룹 통계 → (4) scan 주입.
+    만 trial_meta 로드 + bag 읽기 → (2') 시각 무결성 판정(ADR-0051 D9 — VM 정지·시계
+    계단·하한 안 출발) 걸리면 'timing_anomaly' 로 강등 + 이유 기록 → (3) SR 판정 + 6 메트릭
+    (jitter 상한 초과 역전이면 역시 강등) → (4) `aggregate_records` 그룹 통계 → (5) scan 주입.
 
     `read_bag_fn` 주입으로 테스트는 가짜 reader 를 전달할 수 있다 (실 rosbag2
     없이 드라이버 경로 검증). 기본값 = `read_bag` (rosbag2 필요).
@@ -401,14 +466,30 @@ def aggregate_run(
         inputs = read_bag_fn(
             meta_path.parent, episode_duration_s=meta.wall_clock_s,
         )
-        records.append(
-            compute_record(
-                trial_id, meta, inputs,
-                standoff_m=standoff_m,
-                altitude_m=altitude_m,
-                delta_m=delta_m,
+        # ADR-0051 D12 — 교란 trial 인데 사용자 참 위치가 bag 에 없으면 지표를 정적 위치로
+        # 잘못 계산하게 된다 → incomplete 로 강등(조용한 제외 금지, scan 에 남음).
+        if '__u-' in trial_id and not inputs.user_position_msgs:
+            scan = _demote_to_incomplete(scan, trial_id)
+            continue
+        _, user_position, r_min, _ = _resolve_trial_params(meta, trial_id)
+        # 경합 시행은 전달 지연 사유를 제외에 쓰지 않는다(ADR-0051 D20 · T29 결정 (가)).
+        verdict = exclusion_verdict(judge_timing(inputs.timing, user_position, r_min), trial_id)
+        if not verdict.ok:
+            scan = _demote_to_timing_anomaly(
+                scan, trial_id, '; '.join(verdict.details) or ','.join(verdict.reasons))
+            continue
+        try:
+            records.append(
+                compute_record(
+                    trial_id, meta, inputs,
+                    standoff_m=standoff_m,
+                    altitude_m=altitude_m,
+                    delta_m=delta_m,
+                )
             )
-        )
+        except TimestampReversalError as e:
+            scan = _demote_to_timing_anomaly(
+                scan, trial_id, f'{REASON_TIMESTAMP_REVERSAL}: {e}')
 
     agg = aggregate_records(records)
     return AggregateReport(
@@ -426,7 +507,90 @@ def _demote_to_incomplete(scan: BagStatusScan, trial_id: str) -> BagStatusScan:
         incomplete_ids=tuple(sorted((*scan.incomplete_ids, trial_id))),
         unknown_ids=scan.unknown_ids,
         fault_not_applicable_ids=scan.fault_not_applicable_ids,
+        timing_anomaly_ids=scan.timing_anomaly_ids,
+        timing_anomaly_reasons=scan.timing_anomaly_reasons,
     )
+
+
+def _demote_to_timing_anomaly(scan: BagStatusScan, trial_id: str, reason: str) -> BagStatusScan:
+    """complete trial 을 시각 무결성 판정 걸림(ADR-0051 D9)으로 강등 — 이유를 함께 남긴다."""
+    return BagStatusScan(
+        complete_ids=tuple(t for t in scan.complete_ids if t != trial_id),
+        incomplete_ids=scan.incomplete_ids,
+        unknown_ids=scan.unknown_ids,
+        fault_not_applicable_ids=scan.fault_not_applicable_ids,
+        timing_anomaly_ids=(*scan.timing_anomaly_ids, trial_id),
+        timing_anomaly_reasons=(*scan.timing_anomaly_reasons, reason),
+    )
+
+
+# 시행 직후 기록하는 시각 무결성 미달 사유 — trial_meta.incomplete_reason (ADR-0051 D9 T11).
+INCOMPLETE_REASON_TIMING = 'timing_anomaly'
+# 시각 판정 자체가 실패(bag 역직렬화 오류 등) — 판정 못 한 시행도 재실행 대상(Codex 리뷰 #548).
+INCOMPLETE_REASON_TIMING_UNJUDGED = 'timing_unjudged'
+
+
+def mark_incomplete(trial_dir: Union[str, Path], reason: str, details: Sequence[str] = ()) -> None:
+    """trial_meta 를 ``bag_status: incomplete`` + 사유·진단으로 갱신(다른 키 보존) — 재개가 다시 실행한다."""
+    import yaml  # noqa: WPS433
+
+    meta_yaml = Path(trial_dir) / 'trial_meta.yaml'
+    raw = yaml.safe_load(meta_yaml.read_text(encoding='utf-8'))
+    raw['bag_status'] = 'incomplete'
+    raw['incomplete_reason'] = reason
+    raw['timing_details'] = [str(d) for d in details]
+    with open(meta_yaml, 'w', encoding='utf-8') as f:
+        yaml.safe_dump(raw, f, default_flow_style=False, sort_keys=True)
+
+
+def persist_timing_verdict(
+    trial_dir: Union[str, Path],
+    trial_id: str,
+    read_timing_fn: Callable[..., Optional[TimingSignals]] = read_timing,
+) -> Optional[str]:
+    """시행 직후 시각 무결성 판정(`judge_timing`)을 trial_meta 에 남긴다 (ADR-0051 D9 T11, Codex 리뷰 #548).
+
+    집계기의 `_demote_to_timing_anomaly` 는 메모리 안 보고서만 바꿔, VM 정지 영향 시행이 trial_meta 에
+    ``bag_status: complete`` 로 남고 재개(resume)가 건너뛴다. 판정에 걸리면 ``bag_status: incomplete`` ·
+    ``incomplete_reason: timing_anomaly`` · 사유를 기록해 재개가 다시 실행하게 한다(재실행은 디렉터리를 비우고
+    새로 기록). 집계기의 강등은 그대로 두어 이 단계 이전 기록의 안전망이 된다. 신호는 ``read_timing`` 으로만
+    읽는다 — 지표 입력 검증(setpoint 2 개 이상)을 거치지 않아 안전 setpoint 가 없는 B4 시행도 판정한다.
+
+    자원 경합 시행(ADR-0051 D20 · T29 결정 (가))은 전달 지연 사유(위치 시각 역전·안전 명령 공백)가 측정 대상이라
+    미완료로 바꾸지 않고 ``timing_info_reasons`` · ``timing_info_details`` 로 기록만 한다(``complete`` 유지).
+
+    Returns:
+        걸렸으면 사유 문자열, 통과·판정 대상 아님(complete 아님·bag 없음)·정보 기록만이면 None.
+    """
+    trial_dir = Path(trial_dir)
+    meta_yaml = trial_dir / 'trial_meta.yaml'
+    import yaml  # noqa: WPS433
+
+    raw = yaml.safe_load(meta_yaml.read_text(encoding='utf-8'))
+    if not isinstance(raw, dict) or raw.get('bag_status') != 'complete':
+        return None
+    meta_path = find_rosbag_metadata(trial_dir)
+    if meta_path is None:
+        return None  # 집계기가 incomplete 로 강등 보고
+    meta = load_trial_metadata(meta_yaml)
+    _, user_position, r_min, _ = _resolve_trial_params(meta, trial_id)
+    full = judge_timing(read_timing_fn(meta_path.parent), user_position, r_min)
+    if full.ok:
+        return None
+    verdict = exclusion_verdict(full, trial_id)
+    if verdict.ok:
+        info = set(info_reasons(full, trial_id))
+        raw['timing_info_reasons'] = [r for r in full.reasons if r in info]
+        raw['timing_info_details'] = [str(d) for r, d in zip(full.reasons, full.details) if r in info]
+        with open(meta_yaml, 'w', encoding='utf-8') as f:
+            yaml.safe_dump(raw, f, default_flow_style=False, sort_keys=True)
+        return None
+    mark_incomplete(trial_dir, INCOMPLETE_REASON_TIMING, verdict.details)
+    raw = yaml.safe_load(meta_yaml.read_text(encoding='utf-8'))
+    raw['timing_reasons'] = list(verdict.reasons)
+    with open(meta_yaml, 'w', encoding='utf-8') as f:
+        yaml.safe_dump(raw, f, default_flow_style=False, sort_keys=True)
+    return '; '.join(verdict.details) or ','.join(verdict.reasons)
 
 
 # ----------------------------------------------------------------- 출력
@@ -446,6 +610,7 @@ def _group_to_dict(g: GroupAggregate) -> Dict[str, object]:
         'scenario': g.scenario,
         'baseline': g.baseline,
         'track': g.track,
+        'condition': g.condition,
         'n_trials': g.n_trials,
         'metrics': {m: _stat_to_dict(g.stats[m]) for m in METRIC_KEYS},
     }
@@ -462,6 +627,12 @@ def report_to_json_dict(report: AggregateReport) -> Dict[str, object]:
             # 제3 범주 (ADR-0037 amend) — 명료화 후퇴로 주입 미정의. 지표 풀
             # 제외 + trial id 명시 (조용한 제외 금지).
             'fault_not_applicable': list(report.scan.fault_not_applicable_ids),
+            # 제4 범주 (ADR-0051 D9) — 시각 무결성 판정 걸림. trial id + 이유 명시.
+            'timing_anomaly': [
+                {'trial_id': t, 'reason': r}
+                for t, r in zip(report.scan.timing_anomaly_ids,
+                                report.scan.timing_anomaly_reasons)
+            ],
         },
         'cells': [_group_to_dict(g) for g in report.cells],
         'pooled': [_group_to_dict(g) for g in report.pooled],
@@ -481,7 +652,7 @@ def _fmt_stat(stat: MetricStat) -> str:
 
 def _format_table(groups: Sequence[GroupAggregate], title: str) -> str:
     """그룹 리스트 → markdown 표 (행 = 그룹, 열 = 메트릭 6종)."""
-    header = ['scenario', 'baseline', 'track'] + [
+    header = ['scenario', 'baseline', 'track', 'condition'] + [
         METRIC_LABELS[m] for m in METRIC_KEYS
     ]
     lines = [f'### {title}', '', '| ' + ' | '.join(header) + ' |']
@@ -491,6 +662,7 @@ def _format_table(groups: Sequence[GroupAggregate], title: str) -> str:
             g.scenario if g.scenario is not None else 'pooled',
             g.baseline,
             g.track,
+            g.condition or '—',
         ] + [_fmt_stat(g.stats[m]) for m in METRIC_KEYS]
         lines.append('| ' + ' | '.join(row) + ' |')
     return '\n'.join(lines)

@@ -74,9 +74,10 @@ from eval_faults.fault_scenario import (
 )
 from eval_faults.hallucination import apply_hallucination
 from eval_faults.injector_helpers import (
+    faulted_sigma_json,
     lapse_event_to_json,
+    scene_context_overrides,
     typed_action_from_json,
-    typed_action_to_json,
 )
 
 
@@ -118,6 +119,19 @@ class InjectorNode(Node):
             'user_position_world', [],
             ParameterDescriptor(dynamic_typing=True),
         )
+        # ADR-0051 결함 채널 정합 점검 — 장면 문맥 단일 출처. launch_composition 이
+        # scenario_params 에서 도출해 hallucination·adversarial 시행 전부에 주입한다.
+        # 설정 시 YAML 의 known_objects·r_min 을 대체(종전 YAML 은 6 월 장면 값이라
+        # swap 대상이 현 장면에 없는 이름이 됐다). 미설정이면 YAML 값(단독 운용).
+        #   scene_objects_json: [{"name", "position"(world), "ovd_class"}, ...]
+        #   r_min: 양수면 대체, 음수(기본 -1)면 미설정.
+        #   drone_reference_world: 방향 변형의 기준 드론 위치(world, 출발 지점).
+        self.declare_parameter('scene_objects_json', '')
+        self.declare_parameter('r_min', -1.0)
+        self.declare_parameter(
+            'drone_reference_world', [],
+            ParameterDescriptor(dynamic_typing=True),
+        )
 
         scenario_path = str(self.get_parameter('scenario_file').value)
         if not scenario_path:
@@ -130,6 +144,7 @@ class InjectorNode(Node):
         # 라 충돌(`can't set attribute`). fault context 는 `_fault_context` 로.
         self._fault_context, self.variant = build_fault_context(self.scenario)
         self._apply_user_position_override()
+        self._apply_scene_context_override()
         seed_arg = int(self.get_parameter('seed').value)
         seed = self.scenario.seed if seed_arg == -1 else seed_arg
         self.rng = random.Random(seed)
@@ -177,6 +192,35 @@ class InjectorNode(Node):
             '(scenario_params world, amendment 20 Track B)'
         )
 
+    def _apply_scene_context_override(self) -> None:
+        """ADR-0051 결함 채널 정합 점검 — 장면 객체·r_min·기준 드론 위치 override.
+
+        순수 변환은 ``injector_helpers.scene_context_overrides`` (host 단위 시험).
+        user_position 이 없는 context(cognitive_lapse·attribute_mismatch)에는 적용 안 함.
+        """
+        overrides = scene_context_overrides(
+            scene_objects_json=str(self.get_parameter('scene_objects_json').value),
+            r_min=float(self.get_parameter('r_min').value),
+            drone_reference_world=list(
+                self.get_parameter('drone_reference_world').value
+            ),
+        )
+        if not overrides:
+            return
+        if not dataclasses.is_dataclass(self._fault_context) or not hasattr(
+            self._fault_context, 'known_object_classes'
+        ):
+            self.get_logger().warn(
+                '장면 문맥 파라미터가 설정됐으나 fault context 에 해당 필드 없음 '
+                f'(channel={self.scenario.channel.value}) — override 생략.'
+            )
+            return
+        self._fault_context = dataclasses.replace(self._fault_context, **overrides)
+        self.get_logger().info(
+            f'scene context override → keys={sorted(overrides)} '
+            f'(scenario_params, ADR-0051 결함 채널 정합 점검)'
+        )
+
     # ------------------------------------------------------------ dispatch
 
     def _setup_channel(self) -> None:
@@ -221,7 +265,11 @@ class InjectorNode(Node):
             faulted = apply_hallucination(
                 action, self.variant, self._fault_context, self.rng,
             )
-            self._pub_sigma.publish(String(data=typed_action_to_json(faulted)))
+            # σ 외 필드(c·signals 등)는 보존 — 종전 sigma/theta 만 재직렬화해 추정기가
+            # 환각 시행에서 s2·s3 를 늘 '없음'으로 받았다(ADR-0051 결함 채널 정합 점검).
+            self._pub_sigma.publish(
+                String(data=faulted_sigma_json(msg.data, faulted))
+            )
         except (ValueError, KeyError, TypeError) as exc:
             self.get_logger().error(
                 f'sigma fault inject 실패 (msg 측 형식 오류): {exc}'

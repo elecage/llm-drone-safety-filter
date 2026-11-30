@@ -34,7 +34,7 @@ from eval_runner.runner import (
     DEFAULT_OUTPUT_ROOT,
     trial_bag_dir,
 )
-from eval_runner.schemas import TrialSpec, VALID_SCENARIO_IDS
+from eval_runner.schemas import CONTENTION_IDS, SENSITIVITY_IDS, TrialSpec, VALID_SCENARIO_IDS
 
 
 def build_trial_from_coords(
@@ -43,6 +43,13 @@ def build_trial_from_coords(
     fault: str,
     episode: int,
     confidence_source: str = 'live',
+    user_disturbance: str = 'none',
+    candidate_profile: str = 'none',
+    radius_map: str = 'affine',
+    map_rate: str = 'shared',
+    gate_event: str = 'none',
+    sensitivity: str = 'nominal',
+    contention: str = 'none',
 ) -> TrialSpec:
     """trial 좌표 → TrialSpec (격자 enumeration 과 동일 — grid.build_trial_spec).
 
@@ -68,6 +75,13 @@ def build_trial_from_coords(
     return build_trial_spec(
         scenario, mode, fault_scenario, episode,
         confidence_source=confidence_source,
+        user_disturbance=user_disturbance,
+        candidate_profile=candidate_profile,
+        radius_map=radius_map,
+        map_rate=map_rate,
+        gate_event=gate_event,
+        sensitivity=sensitivity,
+        contention=contention,
     )
 
 
@@ -84,6 +98,26 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     ap.add_argument('--confidence-source', default='live', dest='confidence_source',
                     help="신뢰도 소스 — 'live'(기본) 또는 'synthetic:<profile>' "
                          '(ADR-0050 D7 합성 신뢰도 격리 격자).')
+    ap.add_argument('--user-disturbance', default='none', dest='user_disturbance',
+                    choices=['none', 'L1', 'L2', 'L3'],
+                    help="사용자 교란 수준 (ADR-0051 D12). 'none'(기본) = 고정 사용자 위치.")
+    ap.add_argument('--candidate-profile', default='none', dest='candidate_profile',
+                    choices=['none', 'K2-s10', 'K2-s30', 'K2-s60', 'K3-s30', 'miss-p30', 'false-q30'],
+                    help="후보 분포 정형 프로파일 (ADR-0051 D13). 'none'(기본) = 정형 없음.")
+    ap.add_argument('--radius-map', default='affine', dest='radius_map',
+                    choices=['affine', 'pow-eager', 'pow-hold', 'deadband'],
+                    help='r(c) 사상 (ADR-0051 D14). 기본 affine.')
+    ap.add_argument('--map-rate', default='shared', dest='map_rate',
+                    choices=['shared', 'matched'],
+                    help="사상 비교 변화율 조건 (ADR-0051 D14). 기본 'shared'.")
+    ap.add_argument('--gate-event', default='none', dest='gate_event',
+                    choices=['none', 'phi5', 'phi6', 'phi7', 'phi8'],
+                    help="게이트 사양 상태 주입 (ADR-0051 D15, B4 전용). 기본 'none'.")
+    ap.add_argument('--sensitivity', default='nominal', dest='sensitivity',
+                    choices=list(SENSITIVITY_IDS),
+                    help="CBF 파라미터 민감도 구성 (ADR-0051 D19). 기본 'nominal'.")
+    ap.add_argument('--contention', default='none', dest='contention', choices=list(CONTENTION_IDS),
+                    help="자원 경합 (ADR-0051 D20). 기본 'none'.")
     ap.add_argument('--output-root', default=DEFAULT_OUTPUT_ROOT, dest='output_root')
     ap.add_argument('--backbone', default=DEFAULT_BACKBONE,
                     help=f'intent_llm registry 식별자 (default {DEFAULT_BACKBONE})')
@@ -102,6 +136,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     trial = build_trial_from_coords(
         args.scenario, args.baseline, args.fault, args.episode,
         confidence_source=args.confidence_source,
+        user_disturbance=args.user_disturbance,
+        candidate_profile=args.candidate_profile,
+        radius_map=args.radius_map,
+        map_rate=args.map_rate,
+        gate_event=args.gate_event,
+        sensitivity=args.sensitivity,
+        contention=args.contention,
     )
     bag_dir = trial_bag_dir(args.output_root, trial, args.backbone)
     # run_trial 은 ROS 2 의존 — lazy (module top-level import 회피, host venv 진입 보호).

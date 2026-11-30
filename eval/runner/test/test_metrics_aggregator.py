@@ -286,6 +286,70 @@ def test_aggregate_run_demotes_missing_rosbag_metadata(tmp_path):
     assert rep.scan.incomplete_ids == ('trial_0001',)
 
 
+_META_S6_B1A = ('scenario: S6\nbaseline: B1A\nfault_class: none\n'
+                'fault_variant: ""\nseed: {seed}\nwall_clock_s: 10.0\n'
+                'bag_status: complete\n')
+
+
+def test_aggregate_run_excludes_timing_anomaly_with_reason(tmp_path):
+    """(ADR-0051 D9) 시각 무결성 판정 걸린 trial — 지표 풀 제외 + 이유 명시(조용한 제외 금지)."""
+    import dataclasses
+
+    from eval_runner.timing_integrity import TimingSignals
+
+    root = tmp_path / 'results'
+    backbone = 'gpt-4o'
+    base = root / backbone
+    _write_trial(base, 'trial_0001', _META_S6_B1A.format(seed=1))
+    _write_trial(base, 'trial_0002', _META_S6_B1A.format(seed=2))
+    interleaved = []
+    for k in range(50):  # 2 s 어긋난 두 흐름이 번갈아 도착 (VM 정지 후 시계 보정 전 구간)
+        interleaved += [100.0 + 0.02 * k, 102.0 + 0.02 * k]
+
+    def fake_read_bag(bag_dir, *, episode_duration_s=None, **kw):
+        inp = _bag_inputs_reaching('S6', reach=True)
+        if bag_dir.name == 'trial_0002':
+            inp = dataclasses.replace(
+                inp, timing=TimingSignals(position_px4_ts_s=tuple(interleaved)))
+        return inp
+
+    rep = aggregate_run(root, backbone, read_bag_fn=fake_read_bag)
+    assert rep.n_aggregated == 1
+    assert rep.scan.complete_ids == ('trial_0001',)
+    assert rep.scan.timing_anomaly_ids == ('trial_0002',)
+    assert 'PX4 시각 역전' in rep.scan.timing_anomaly_reasons[0]
+
+    d = report_to_json_dict(rep)
+    assert d['bag_status']['timing_anomaly'][0]['trial_id'] == 'trial_0002'
+    md = format_markdown(rep)
+    assert 'timing_anomaly 1' in md
+    assert 'trial_0002' in md
+
+
+def test_aggregate_run_demotes_large_timestamp_reversal(tmp_path):
+    """jitter 상한을 넘는 위치 시각 역전은 clamp 되지 않고 trial 단위로 강등(전체 집계는 계속)."""
+    import dataclasses
+
+    root = tmp_path / 'results'
+    backbone = 'gpt-4o'
+    base = root / backbone
+    _write_trial(base, 'trial_0001', _META_S6_B1A.format(seed=1))
+    _write_trial(base, 'trial_0002', _META_S6_B1A.format(seed=2))
+
+    def fake_read_bag(bag_dir, *, episode_duration_s=None, **kw):
+        inp = _bag_inputs_reaching('S6', reach=True)
+        if bag_dir.name == 'trial_0002':
+            v = expected_vantage_local('S6')
+            inp = dataclasses.replace(
+                inp, drone_position_msgs=[(0.0, (0.0, 0.0, 0.0)), (5.0, v), (2.9, v)])
+        return inp
+
+    rep = aggregate_run(root, backbone, read_bag_fn=fake_read_bag)
+    assert rep.n_aggregated == 1
+    assert rep.scan.timing_anomaly_ids == ('trial_0002',)
+    assert rep.scan.timing_anomaly_reasons[0].startswith('timestamp_reversal')
+
+
 def test_compute_record_track_b_sets_success_false(tmp_path):
     # Track B — SR 무의미, task_success=False 강제 (집계에서 제외).
     meta = _meta('S6', 'B1B', 'hallucination', 'coord_shift')
@@ -338,3 +402,170 @@ def test_metric_keys_match_report_fields():
     # METRIC_KEYS 가 TrialMetricsReport 필드와 정합 (오타 가드).
     fields = set(TrialMetricsReport.__dataclass_fields__.keys())
     assert set(METRIC_KEYS) == fields
+
+
+def test_aggregate_run_demotes_disturbance_trial_without_user_signal(tmp_path):
+    """ADR-0051 D12 — 교란 trial(__u-) 인데 /user/position_true 가 없으면 incomplete 로 강등."""
+    root = tmp_path / 'results'
+    backbone = 'gpt-4o'
+    base = root / backbone
+    tid = 'S6__b1a__none__none__ep00__u-L2'
+    _write_trial(base, tid, _META_S6_B1A.format(seed=1))
+
+    def fake_read_bag(bag_dir, *, episode_duration_s=None, **kw):
+        return _bag_inputs_reaching('S6', reach=True)  # user_position_msgs 없음
+
+    rep = aggregate_run(root, backbone, read_bag_fn=fake_read_bag)
+    assert rep.n_aggregated == 0
+    assert rep.scan.incomplete_ids == (tid,)
+
+
+def test_aggregate_run_uses_true_user_series(tmp_path):
+    """교란 trial 은 참 위치 시계열로 V_floor 를 계산한다(정적 위치였다면 0)."""
+    root = tmp_path / 'results'
+    backbone = 'gpt-4o'
+    base = root / backbone
+    tid = 'S6__b1a__none__none__ep00__u-L3'
+    _write_trial(base, tid, _META_S6_B1A.format(seed=1))
+    user0 = (-0.5, 2.0, 0.95)
+    drone = (user0[0] + 1.0, user0[1], user0[2])  # 정적 사용자 대비 1.0 m (> r_min 0.9)
+
+    def fake_read_bag(bag_dir, *, episode_duration_s=None, **kw):
+        moved = (user0[0] + 0.3, user0[1], user0[2])  # 사용자가 0.3 m 접근 → 0.7 m
+        return BagInputs(
+            drone_position_msgs=[(0.0, drone), (5.0, drone), (10.0, drone)],
+            setpoint_timestamps_s=[0.0, 0.05, 0.10],
+            estimator_report_json_strs=[],
+            tier2_decision_json_strs=[],
+            episode_duration_s=10.0,
+            user_position_msgs=[(0.0, user0), (4.0, moved)],
+        )
+
+    rep = aggregate_run(root, backbone, read_bag_fn=fake_read_bag)
+    assert rep.n_aggregated == 1
+    pooled = [g for g in rep.pooled if g.baseline == 'B1A']
+    # V 는 시간 가중(구간 왼쪽 값 유지). t=4.0 이후 참 거리 0.7 m < r_min → [5, 10] 구간 위반 → 0.5.
+    assert pooled[0].stats['safety_violation_rate_floor'].mean == pytest.approx(0.5)
+
+
+def test_condition_separates_cells():
+    """Codex 리뷰 #531 — 사상·변화율 등 조건이 다른 시행은 다른 셀·pooled 로 집계."""
+    from eval_runner.metrics_aggregator import condition_of
+    assert condition_of('S6__b2__none__none__ep03') == ''
+    assert condition_of('S5__b2__h__v__ep03__c-c_step_down__m-pow-eager__r-matched') == (
+        'c-c_step_down__m-pow-eager__r-matched')
+    recs = [
+        _rec('S6__b2__none__none__ep00', _meta('S6', 'B2'), _metrics(v=0.0)),
+        _rec('S6__b2__none__none__ep00__m-pow-eager', _meta('S6', 'B2'), _metrics(v=0.4)),
+        _rec('S6__b2__none__none__ep01__m-pow-eager', _meta('S6', 'B2'), _metrics(v=0.2)),
+    ]
+    rep = aggregate_records(recs)
+    conds = sorted((c.condition, c.n_trials) for c in rep.cells)
+    assert conds == [('', 1), ('m-pow-eager', 2)]
+    assert sorted(p.condition for p in rep.pooled) == ['', 'm-pow-eager']
+
+
+def test_persist_timing_verdict_marks_trial_for_rerun(tmp_path):
+    """(ADR-0051 D9 T11, Codex 리뷰 #548) 시행 직후 시각 판정에 걸리면 trial_meta 가 incomplete 로 남아
+    재개가 다시 실행한다 — 집계기 메모리 강등만으로는 complete 로 남아 건너뛰었다."""
+    import yaml
+
+    from eval_runner.bag_integrity import scan_trial_bag_statuses
+    from eval_runner.metrics_aggregator import INCOMPLETE_REASON_TIMING, persist_timing_verdict
+    from eval_runner.timing_integrity import TimingSignals
+
+    base = tmp_path / 'gpt-4o'
+    ok_dir = _write_trial(base, 'trial_0001', _META_S6_B1A.format(seed=1))
+    bad_dir = _write_trial(base, 'trial_0002', _META_S6_B1A.format(seed=2))
+    interleaved = []
+    for k in range(50):
+        interleaved += [100.0 + 0.02 * k, 102.0 + 0.02 * k]
+
+    def fake_read_timing(bag_dir, **kw):
+        if bag_dir.name == 'trial_0002':
+            return TimingSignals(position_px4_ts_s=tuple(interleaved))
+        return TimingSignals(position_px4_ts_s=tuple(100.0 + 0.02 * k for k in range(100)))
+
+    assert persist_timing_verdict(ok_dir, 'trial_0001', read_timing_fn=fake_read_timing) is None
+    why = persist_timing_verdict(bad_dir, 'trial_0002', read_timing_fn=fake_read_timing)
+    assert why and 'PX4 시각 역전' in why
+    raw = yaml.safe_load((bad_dir / 'trial_meta.yaml').read_text(encoding='utf-8'))
+    assert raw['bag_status'] == 'incomplete'
+    assert raw['incomplete_reason'] == INCOMPLETE_REASON_TIMING
+    assert raw['seed'] == 2 and raw['timing_reasons']  # 다른 키 보존 + 사유 기록
+    scan = scan_trial_bag_statuses(tmp_path, 'gpt-4o')
+    assert scan.complete_ids == ('trial_0001',)
+    assert scan.incomplete_ids == ('trial_0002',)  # 재개 대상
+    # 진단 키가 붙어도 정본 로더가 읽는다(extract_t14 가 bag 있는 미완료 시행을 읽음, Codex 리뷰 #548)
+    from eval_metrics.trial_meta import load_trial_metadata
+    assert load_trial_metadata(bad_dir / 'trial_meta.yaml').bag_status == 'incomplete'
+    # 이미 incomplete 인 기록은 다시 판정하지 않는다(bag 판독 없음)
+    assert persist_timing_verdict(bad_dir, 'trial_0002',
+                                  read_timing_fn=lambda *a, **k: (_ for _ in ()).throw(AssertionError)) is None
+
+
+def test_persist_timing_verdict_contention_records_info_only(tmp_path):
+    """(ADR-0051 D20 · T29 결정 (가)) 자원 경합 시행은 전달 지연(위치 시각 역전)이 측정 대상이라 complete 로 두고
+    timing_info_* 로만 남긴다 — 미완료로 바꾸면 cpu-all 셀이 매번 재실행돼 끝나지 않는다. 출발 조건은 그대로 제외."""
+    import yaml
+
+    from eval_runner.bag_integrity import scan_trial_bag_statuses
+    from eval_runner.metrics_aggregator import persist_timing_verdict
+    from eval_runner.timing_integrity import REASON_POSITION_CLOCK_REVERSAL, TimingSignals
+
+    base = tmp_path / 'gpt-4o'
+    tid = 'trial_0003__l-cpu-all'
+    d = _write_trial(base, tid, _META_S6_B1A.format(seed=3))
+    interleaved = []
+    for k in range(50):
+        interleaved += [100.0 + 0.02 * k, 102.0 + 0.02 * k]
+    sig = TimingSignals(position_px4_ts_s=tuple(interleaved))
+    assert persist_timing_verdict(d, tid, read_timing_fn=lambda *a, **k: sig) is None
+    raw = yaml.safe_load((d / 'trial_meta.yaml').read_text(encoding='utf-8'))
+    assert raw['bag_status'] == 'complete'
+    assert raw['timing_info_reasons'] == [REASON_POSITION_CLOCK_REVERSAL]
+    assert 'PX4 시각 역전' in raw['timing_info_details'][0]
+    assert scan_trial_bag_statuses(tmp_path, 'gpt-4o').complete_ids == (tid,)   # 재개가 다시 돌리지 않는다
+    from eval_metrics.trial_meta import load_trial_metadata
+    assert load_trial_metadata(d / 'trial_meta.yaml').bag_status == 'complete'   # 정보 키도 로더가 허용
+
+    # 출발 조건(가정 A3)은 경합 시행에서도 제외 사유 — 사용자 바로 옆에서 출발.
+    tid2 = 'trial_0004__l-cpu-0'
+    d2 = _write_trial(base, tid2, _META_S6_B1A.format(seed=4))
+    near = TimingSignals(position_px4_ts_s=(1.0, 1.1), first_position_enu=(-0.5, 2.0, 0.95))
+    why = persist_timing_verdict(d2, tid2, read_timing_fn=lambda *a, **k: near)
+    assert why and '출발 거리' in why
+    assert yaml.safe_load((d2 / 'trial_meta.yaml').read_text(encoding='utf-8'))['bag_status'] == 'incomplete'
+
+
+def test_read_timing_skips_metric_input_validation(monkeypatch):
+    """안전 setpoint 가 없는 B4 시행(게이트가 모두 거부·확인 요청 — 무결성상 complete)도 시각 신호를 읽는다.
+    read_bag 은 지표 입력 검증(setpoint 2 개 이상)에서 예외를 내므로 판정이 빠졌다(Codex 리뷰 #548)."""
+    from eval_runner import bag_reader
+    from eval_runner.timing_integrity import TimingSignals
+
+    sig = TimingSignals(position_px4_ts_s=(1.0, 1.1))
+    monkeypatch.setattr(bag_reader, '_scan_bag', lambda bag_dir, storage_id: {
+        'drone_position_ned': [(0.0, (0.0, 0.0, -1.0)), (1.0, (0.0, 0.0, -1.0))],
+        'setpoint_timestamps_s': [],
+        'estimator_report_json_strs': [], 'tier2_decision_json_strs': [],
+        'clock_timestamps_s': [0.0, 1.0], 'user_position_msgs': [], 'timing': sig})
+    assert bag_reader.read_timing('any') is sig
+    with pytest.raises(ValueError):
+        bag_reader.read_bag('any', episode_duration_s=1.0)
+
+
+@pytest.mark.parametrize('reason', ['timing_anomaly', 'timing_unjudged'])
+def test_rejudge_keeps_timing_anomaly_incomplete(tmp_path, monkeypatch, reason):
+    """bag 무결성은 통과해도 시각 무결성 미달·판정 실패 기록은 --rejudge-bags 가 complete 로 되돌리지 않는다."""
+    import yaml
+
+    from eval_runner import bag_integrity
+    from eval_runner.metrics_aggregator import mark_incomplete
+
+    d = _write_trial(tmp_path / 'gpt-4o', 'trial_0003', _META_S6_B1A.format(seed=3))
+    mark_incomplete(d, reason, ['RuntimeError("deserialize")'])
+    monkeypatch.setattr(bag_integrity, 'check_bag_integrity', lambda *a, **k: bag_integrity.BagIntegrityResult(
+        status=bag_integrity.BAG_STATUS_COMPLETE, reasons=()))
+    assert bag_integrity.rejudge_trial_bag_statuses(tmp_path, 'gpt-4o') == ()
+    assert yaml.safe_load((d / 'trial_meta.yaml').read_text(encoding='utf-8'))['bag_status'] == 'incomplete'
