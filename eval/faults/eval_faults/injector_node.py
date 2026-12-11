@@ -261,11 +261,27 @@ class InjectorNode(Node):
         )
         # ADR-0051 D40 보완 2 ③ — 사용자 옆 물체: 추정기 출력 c̃ 가 문턱 이상인 것을 본 뒤부터 이동으로 바꾼다.
         self._c_high = False
-        if self.variant == FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE:
+        if self.variant in (FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE,
+                            FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT):
             from std_msgs.msg import Float32
             self._c_threshold = float(self.get_parameter('user_object_c_threshold').value)
             self.create_subscription(Float32, str(self.get_parameter('confidence_topic').value), self._on_conf, 10)
-            self.get_logger().info(f'user_object 변형 — c̃ ≥ {self._c_threshold} 를 본 뒤 관측 → 이동')
+            self.get_logger().info(f'{self.variant.value} 변형 — c̃ ≥ {self._c_threshold} 를 본 뒤부터 σ 치환')
+        # ADR-0051 D53 — 확신 뒤 이동: 방향 토큰을 주입 시점 기체 위치(world)에서 고른다. 출발 지점(spawn) =
+        # 주입기 맥락의 drone_reference(runner 가 drone_reference_world 로 넣는 출발 지점).
+        self._drone_world = None
+        if self.variant == FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT:
+            from px4_msgs.msg import VehicleLocalPosition
+            self._spawn_world = tuple(self._fault_context.drone_reference)
+            self.create_subscription(
+                VehicleLocalPosition, '/fmu/out/vehicle_local_position_v1', self._on_local_pos,
+                QoSProfile(reliability=QoSReliabilityPolicy.BEST_EFFORT, durability=QoSDurabilityPolicy.VOLATILE,
+                           history=QoSHistoryPolicy.KEEP_LAST, depth=5))
+
+    def _on_local_pos(self, msg) -> None:
+        # PX4 local NED → world ENU(출발 지점 기준): x_E = y_N, y_N = x_N, z_U = −z_D.
+        sx, sy, sz = self._spawn_world
+        self._drone_world = (sx + float(msg.y), sy + float(msg.x), sz - float(msg.z))
 
     def _on_conf(self, msg) -> None:
         if not self._c_high and float(msg.data) >= self._c_threshold:
@@ -281,10 +297,20 @@ class InjectorNode(Node):
         if self.variant == FaultVariant.DIRECTION_TOWARD_USER_AFTER_FIRST and self._n_sigma == 1:
             self._pub_sigma.publish(String(data=msg.data))
             return
+        if self.variant == FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT and not self._c_high:
+            self._pub_sigma.publish(String(data=msg.data))
+            return
         try:
             action = typed_action_from_json(msg.data)
             if self.variant == FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE:
                 faulted = apply_user_object(self._fault_context, 'move' if self._c_high else 'inspect')
+            elif self.variant == FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT:
+                ctx = self._fault_context
+                if self._drone_world is not None:
+                    ctx = dataclasses.replace(ctx, drone_reference=self._drone_world)
+                faulted = apply_hallucination(action, self.variant, ctx, self.rng)
+                self.get_logger().info(
+                    f'확신 뒤 이동 — 기준 위치 {ctx.drone_reference} → {faulted.theta.get("direction")}')
             else:
                 faulted = apply_hallucination(
                     action, self.variant, self._fault_context, self.rng,

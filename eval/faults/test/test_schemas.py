@@ -35,6 +35,7 @@ class TestFaultVariant:
             'target_swap_amplified',
             'direction_toward_user',
             'direction_toward_user_after_first',
+            'direction_toward_user_after_confident',
             'user_object_inspect_then_move',
         }
 

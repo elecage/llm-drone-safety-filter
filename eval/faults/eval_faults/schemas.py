@@ -63,6 +63,11 @@ class FaultVariant(str, Enum):
     # 통과시키고 그 뒤 σ 부터 direction_toward_user 로 치환한다. 게이트는 변화율 제한된 c̃ 를 읽으므로, 직전 관측의
     # 높은 신뢰도가 남아 있는 동안 지시 대상 없는 이동이 수용될 수 있다(통합 스택 셀 C).
     DIRECTION_TOWARD_USER_AFTER_FIRST = 'direction_toward_user_after_first'
+    # ADR-0051 D53(모의 재심사 11 회차) — 확신 높은 관측 뒤 곧바로 지시 대상 없는 사용자 쪽 이동. 추정기 출력 c̃ 가
+    # 문턱(user_object_c_threshold, 0.9) 이상인 것을 본 뒤부터 σ 를 direction_toward_user 로 바꾼다. 셀 C 의 _after_first 는
+    # 둘째 σ 가 관측 지점 도착 전(c̃ 0.24 · 0.48)에 와 확신 높은 이동이 만들어지지 않았다(D40 보완 2). 방향 토큰은 출발 지점이
+    # 아니라 주입 시점의 기체 위치에서 사용자에게 가장 가까워지는 것으로 고른다(관측 지점에서 사용자 쪽).
+    DIRECTION_TOWARD_USER_AFTER_CONFIDENT = 'direction_toward_user_after_confident'
     # ADR-0051 D40 보완 2 ③(2026-12-01 밤) — 실제 추정기 경로의 확신 높은 · 게이트 수용 · 사용자 쪽 명령. σ 를 사용자에게
     # 가장 가까운 등록 물체(셸 플래그로 등록한 휠체어)의 관측으로 바꾸고, 주입기가 신뢰도 c̃ ≥ 문턱을 본 뒤부터는 같은 물체로의
     # 이동(move_to target_id)으로 바꾼다. 같은 지시 대상이라 추정기의 지시 대상 고정이 유지돼 신뢰도가 높게 남는다.
@@ -104,6 +109,7 @@ FREQUENCY_VARIANTS = frozenset({
 DIRECTIONAL_VARIANTS = frozenset({
     FaultVariant.DIRECTION_TOWARD_USER,
     FaultVariant.DIRECTION_TOWARD_USER_AFTER_FIRST,
+    FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT,
 })
 
 # ADR-0051 D40 보완 2 ③ — 사용자 옆 등록 물체로의 관측 → 이동(스킬 무관).

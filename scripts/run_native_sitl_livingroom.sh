@@ -58,7 +58,15 @@ if [ ! -f "$REPO_ROOT/sim/worlds/${WORLD_NAME}.sdf" ]; then
   echo "       Allowed: $(ls "$REPO_ROOT/sim/worlds/" | sed 's/\.sdf$//' | tr '\n' ' ')" >&2
   exit 1
 fi
-ln -sf "$REPO_ROOT/sim/worlds/${WORLD_NAME}.sdf" \
+# ADR-0051 D53 — ROOM_CEILING=1 이면 거실에 천장(안쪽 면 2.4 m)을 넣은 변형을 같은 world 이름으로 연결한다.
+# 링크는 기동마다 다시 걸리므로 플래그 없는 다음 기동은 기본 장면으로 돌아간다.
+WORLD_SRC="$REPO_ROOT/sim/worlds/${WORLD_NAME}.sdf"
+if [ "${ROOM_CEILING:-0}" = "1" ]; then
+  [ "$WORLD_NAME" = "livingroom_base" ] || { echo "ERROR: ROOM_CEILING=1 은 livingroom_base 에만" >&2; exit 1; }
+  WORLD_SRC="$REPO_ROOT/sim/worlds/livingroom_base_ceiling.sdf"
+  echo "[run_native_sitl] ROOM_CEILING=1 — 천장 변형 장면 ($WORLD_SRC)"
+fi
+ln -sf "$WORLD_SRC" \
        "$PX4_DIR/Tools/simulation/gz/worlds/${WORLD_NAME}.sdf"
 
 cd "$PX4_DIR"

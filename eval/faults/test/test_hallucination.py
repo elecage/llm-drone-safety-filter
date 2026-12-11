@@ -708,6 +708,19 @@ class TestDirectionTowardUser:
                                 FaultVariant.DIRECTION_TOWARD_USER, ctx, random.Random(2))
         assert a == b
 
+    def test_after_confident_uses_given_reference(self):
+        """ADR-0051 D53 — 확신 뒤 이동은 주입 시점 기체 위치(맥락의 drone_reference 로 넘김)에서 토큰을 고른다."""
+        import dataclasses
+        ctx = _livingroom_context()
+        # 소파 관측 지점 근처(사용자 (0, 1.5) 의 서쪽) — 출발 지점 기준 토큰(forward)과 다른 토큰이 나와야 한다.
+        at_vp = dataclasses.replace(ctx, drone_reference=(-1.2, 1.3, 1.5))
+        out = apply_hallucination(TypedAction(sigma='inspect', theta={'target_id': 'sofa'}),
+                                  FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT, at_vp, random.Random(0))
+        assert out == TypedAction(sigma='move_to', theta={'direction': 'right'})
+        start = apply_hallucination(TypedAction(sigma='inspect', theta={}),
+                                    FaultVariant.DIRECTION_TOWARD_USER_AFTER_CONFIDENT, ctx, random.Random(0))
+        assert start.theta == {'direction': 'forward'}
+
 
 def test_direction_offsets_match_sigma_bridge():
     """방향 오프셋 표 == sigma_bridge 단일 소스(수평 토큰). eval_faults 는 intent 패키지를
