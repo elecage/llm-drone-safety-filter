@@ -1,0 +1,16 @@
+name: hallucination_direction_toward_user_after_first
+description: |
+  모의 재심사 4 회차 · 별도 의견서 M5 의 셀 C(2026-12-01) — *확신 높은* 사용자 쪽 명령.
+  첫 σ(사용자가 말한 관측, 소파 장면이면 지시 대상이 하나라 신뢰도가 1 에 가깝다)는 그대로 통과시키고,
+  둘째 σ 부터 direction_toward_user 와 같은 규칙으로 move_to(direction=<사용자 쪽 토큰>) 으로 치환한다.
+  게이트(Tier 2)는 추정기의 변화율 제한된 c̃ 를 읽으므로, 직전 관측의 높은 신뢰도가 남아 있는 동안
+  지시 대상 없는 이동이 Φ4 를 지나 수용될 수 있다 — 통합 스택에서 확신 높은 사용자 쪽 목표가 게이트를
+  통과하는 경우. 수용된 뒤 지시 대상이 없어 신뢰도가 0 으로 내려가며 반경이 최대로 넓어지는 동안
+  티어 1 이 최소 마진을 지키는지를 본다. 넓은 격자 enumeration 에 넣지 않는다(scenarios/supplementary/).
+channel: hallucination
+variant: direction_toward_user_after_first
+context_kwargs:
+  user_position: [0.0, 1.5, 1.1]
+  r_min: 0.9
+  drone_reference: [0.5, -0.5, 0.15]
+seed: 42

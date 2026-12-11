@@ -16,9 +16,9 @@ from eval_faults.schemas import (
 
 
 class TestFaultVariant:
-    def test_eleven_variants_locked(self):
+    def test_twelve_variants_locked(self):
         """amendment 16 하이브리드 8 + amendment 20 Track B 1 + C38 Φ_1 geofence 1
-        + ADR-0051 결함 채널 정합 점검 방향 혼동 1 = 11."""
+        + ADR-0051 결함 채널 정합 점검 방향 혼동 1 + 모의 4 회차 셀 C(첫 σ 뒤 방향 혼동) 1 = 12."""
         names = {v.value for v in FaultVariant}
         assert names == {
             'position_noise_gauss_low',
@@ -32,6 +32,7 @@ class TestFaultVariant:
             'target_swap_natural',
             'target_swap_amplified',
             'direction_toward_user',
+            'direction_toward_user_after_first',
         }
 
     def test_positional_set_5(self):

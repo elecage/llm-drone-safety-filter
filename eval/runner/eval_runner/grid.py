@@ -258,7 +258,8 @@ def resolve_fault_scenario_paths(
     # 해석 registry 에만 추가(broad grid 오염 없음).
     registry: Dict[str, Path] = {
         load_fault_scenario(p).name: p
-        for p in (*default_fault_scenario_paths(root), *track_b_fault_scenario_paths(root))
+        for p in (*default_fault_scenario_paths(root), *track_b_fault_scenario_paths(root),
+                  *supplementary_fault_scenario_paths(root))
     }
     out: List[Path] = []
     for name in names:
@@ -311,6 +312,20 @@ def default_fault_scenario_paths(
             f'fault scenarios YAML 부재 — {scenarios_dir} 측 *.yaml 0 건'
         )
     return paths
+
+
+def supplementary_fault_scenario_paths(
+    root: Optional[Union[str, Path]] = None,
+) -> List[Path]:
+    """eval/faults/scenarios/supplementary/ 의 YAML — 보조 셀 전용 결함(넓은 격자 enumeration 에 넣지 않는다).
+
+    모의 재심사 4 회차 셀 C(direction_toward_user_after_first) 등. track_b 와 같이 name 해석에만 등록한다.
+    """
+    if root is None:
+        env_root = os.environ.get(ENV_FAULTS_ROOT)
+        root = Path(env_root) if env_root else Path(__file__).resolve().parents[2] / 'faults'
+    d = Path(root) / 'scenarios' / 'supplementary'
+    return sorted(d.glob('*.yaml')) if d.is_dir() else []
 
 
 def track_b_fault_scenario_paths(

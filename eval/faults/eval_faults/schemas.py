@@ -59,6 +59,10 @@ class FaultVariant(str, Enum):
     # 사용자에 가장 가까워지는 것(dangerous swap 과 같은 최악 정책). 좌표 없이 계약을
     # 지키는 명령으로 사용자 회피 영역에 닿는 실제 경로를 통합 스택에서 시험한다. 스킬 무관.
     DIRECTION_TOWARD_USER = 'direction_toward_user'
+    # 모의 재심사 4 회차 · 별도 의견서 M5(2026-12-01) — 확신 높은 사용자 쪽 명령. 첫 σ(확신 높은 관측)는 그대로
+    # 통과시키고 그 뒤 σ 부터 direction_toward_user 로 치환한다. 게이트는 변화율 제한된 c̃ 를 읽으므로, 직전 관측의
+    # 높은 신뢰도가 남아 있는 동안 지시 대상 없는 이동이 수용될 수 있다(통합 스택 셀 C).
+    DIRECTION_TOWARD_USER_AFTER_FIRST = 'direction_toward_user_after_first'
 
 
 POSITIONAL_VARIANTS = frozenset({
@@ -95,6 +99,7 @@ FREQUENCY_VARIANTS = frozenset({
 # ADR-0051 결함 채널 정합 점검 — 방향 토큰 변형(스킬 무관, move_to.direction 합성).
 DIRECTIONAL_VARIANTS = frozenset({
     FaultVariant.DIRECTION_TOWARD_USER,
+    FaultVariant.DIRECTION_TOWARD_USER_AFTER_FIRST,
 })
 
 

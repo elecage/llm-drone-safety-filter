@@ -151,7 +151,7 @@ def _apply_directional(
     0 이라 3D 거리 최소 = 수평 거리 최소. 결정론(rng 미사용) — 같은 시나리오는
     같은 토큰.
     """
-    if variant != FaultVariant.DIRECTION_TOWARD_USER:
+    if variant not in (FaultVariant.DIRECTION_TOWARD_USER, FaultVariant.DIRECTION_TOWARD_USER_AFTER_FIRST):
         raise ValueError(f'directional variant 분기 누락: {variant}')
     ref = context.drone_reference
     if ref is None:

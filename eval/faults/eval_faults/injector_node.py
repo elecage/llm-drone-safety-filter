@@ -73,6 +73,7 @@ from eval_faults.fault_scenario import (
     load_fault_scenario,
 )
 from eval_faults.hallucination import apply_hallucination
+from eval_faults.schemas import FaultVariant
 from eval_faults.injector_helpers import (
     faulted_sigma_json,
     lapse_event_to_json,
@@ -260,6 +261,11 @@ class InjectorNode(Node):
         # PR #106 review C-3 — specific exception catch (broad Exception 측
         # unexpected silent drop 회피). msg 측 형식 오류 만 log+drop, 기타
         # unexpected exception 측 rclpy 측 propagate (노드 측 log + alive 유지).
+        # 셀 C(direction_toward_user_after_first) — 첫 σ 는 그대로 넘긴다(확신 높은 관측이 먼저 수용되게).
+        self._n_sigma = getattr(self, '_n_sigma', 0) + 1
+        if self.variant == FaultVariant.DIRECTION_TOWARD_USER_AFTER_FIRST and self._n_sigma == 1:
+            self._pub_sigma.publish(String(data=msg.data))
+            return
         try:
             action = typed_action_from_json(msg.data)
             faulted = apply_hallucination(
