@@ -218,6 +218,10 @@ SENSITIVITY_CONFIGS: Dict[str, Dict[str, float]] = {
     # β ≲ 0.18 만 가능하다(1/3 은 2.40 m — Codex 리뷰 #633). 그래서 0 과 명목 사이를 촘촘히 본다.
     'beta1-24': {'brake_buffer_ratio': 1.0 / 24.0},
     'beta1-12': {'brake_buffer_ratio': 1.0 / 12.0},
+    # 모의 재심사 4 회차(2026-12-01) 셀 A — 따름정리 5 의 버퍼 조건을 측정 오차로 맞춘 β. 정지 사용자 참값 셀의
+    # 위치 오차 최대 0.174 m · 추종 오차 0.31 m/s 로 w/γ = 0.30 m → β ≥ 0.33, 여유를 두어 0.35(집행 최소 반경 1.215 m).
+    # 출발 점검 기준 (1 + β)·r_max 가 출발 위치 약 2.13 m 안에 들도록 r_max 를 1.5 m 로 함께 내린다(2.025 m).
+    'beta0.35-rmax1.5': {'brake_buffer_ratio': 0.35, 'r_max': 1.5},
 }
 SENSITIVITY_IDS: tuple = tuple(SENSITIVITY_CONFIGS)
 

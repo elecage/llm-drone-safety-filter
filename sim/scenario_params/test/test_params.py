@@ -325,7 +325,7 @@ def test_sensitivity_nominal_equals_default():
 def test_sensitivity_single_factor_and_rederived_dot_c_max():
     from scenario_params.params import SENSITIVITY_CONFIGS, tier1_cbf_params
     base = tier1_cbf_params('S6')
-    assert len(SENSITIVITY_CONFIGS) == 12
+    assert len(SENSITIVITY_CONFIGS) == 13
     for name, over in SENSITIVITY_CONFIGS.items():
         p = tier1_cbf_params('S6', name)
         changed = {k for k in ('r_min', 'r_max', 'gamma', 'u_max', 'brake_buffer_ratio')
