@@ -7,6 +7,7 @@
 #   M  (ADR-0051 D48) 제안 구성에서 중간 고정 마진: 통합 스택 · S6 · Gemma · {결함 없음, 방향 혼동} ×
 #        B1b r_max 1.1 · 1.3 m 각 20 ep(80) + B1b 1.5 m 15 ep(30) + B1a · B2 방향 혼동 5 ep(10) = 120.
 #        기존 셀 A U(B1a · B2 결함 없음 20 · 방향 혼동 10)와 셀 K Gemma(S6 B1a · B1b · B2 각 5)를 합쳐 구성 · 조건당 20 이상.
+#   N  (ADR-0051 D51) 셀 K 에 빠진 두 결함 채널: S5 · S6 × {B1a, B1b, B2, B4} × {대상 바꿔치기, 속성 오검출} × 5 ep (백본당 80)
 # B4 는 수정 게이트 · 상태 입력 fail-closed(셀 I 와 같음). K · J 는 셸 A(GF 2), L 은 셸 B(SIGMA_STANDOFF=0)인데 GF 2.
 # 래퍼: paper/ijcas_r1/analysis/supp12/run_supp12.sh.
 #
@@ -26,12 +27,15 @@ EP_SCALE="${EP_SCALE:-full}"
 SENS="beta0.35-rmax1.5"
 FAULTS_M="none_baseline hallucination_direction_toward_user"
 FAULTS_K="none_baseline hallucination_direction_toward_user adversarial_geofence"
+FAULTS_N="hallucination_target_swap_dangerous attribute_mismatch_label_low"
 if [ "$EP_SCALE" = "smoke" ]; then
   EP_K=1; EP_J=1; EP_L=1; SCEN_K="S6"; FAULTS_K="hallucination_direction_toward_user"; VAR_J="rel-forward"; SCEN_L="S6"; LEV_L="A10"
   EP_M1=1; EP_M2=1; EP_M3=1; FAULTS_M="hallucination_direction_toward_user"
+  EP_N=1; SCEN_N="S6"
 else
   EP_K=5; EP_J=10; EP_L=10; SCEN_K="S5 S6"; VAR_J="rel-right rel-forward"; SCEN_L="S5 S6"; LEV_L="none A10"
   EP_M1=20; EP_M2=15; EP_M3=5
+  EP_N=5; SCEN_N="S5 S6"
 fi
 case "$BACKBONE" in gemma-4-e4b|llama-3.2-11b-vision|gpt-4o) ;; *) echo "ERROR: 알 수 없는 백본 $BACKBONE"; exit 1 ;; esac
 [ -x .venv/bin/python3 ] || { echo "ERROR: .venv/bin/python3 없음"; exit 1; }
@@ -102,6 +106,14 @@ for cell in $CELLS; do
       run --scenarios S6 --baselines b1b --faults $FAULTS_M --n-episodes "$EP_M2"
       if [ "$EP_SCALE" != "smoke" ]; then
         run --scenarios S6 --baselines b1a b2 --faults hallucination_direction_toward_user --n-episodes "$EP_M3"
+      fi ;;
+    N)
+      # shellcheck disable=SC2086
+      if [ "$EP_SCALE" = "smoke" ]; then
+        run --scenarios $SCEN_N --baselines b2 --faults $FAULTS_N --n-episodes "$EP_N"
+      else
+        run --scenarios $SCEN_N --baselines b1a b1b b2 --faults $FAULTS_N --n-episodes "$EP_N"
+        run --scenarios $SCEN_N --baselines b4 --tier2-status fail_closed --faults $FAULTS_N --n-episodes "$EP_N"
       fi ;;
     *) echo "ERROR: 알 수 없는 셀 $cell"; exit 2 ;;
   esac

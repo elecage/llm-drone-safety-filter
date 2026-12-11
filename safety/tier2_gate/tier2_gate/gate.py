@@ -47,10 +47,18 @@ class Decision(str, Enum):
 # ADR-0051 D32 — ask_user(확인 질문)도 면제한다. 이동 없는 행동이고, 신뢰도가 낮을 때 확인 대화로
 # 물러나는 것이 이 구조의 안전 논리다. 종전에는 저신뢰 확인 질문이 Φ_4 로 거부되어 사용자에게 닿지
 # 않았다(태그 16 gpt-4o 머그컵 장면 B4 107 건).
-_PHI4_EXEMPT: frozenset[str] = frozenset({'inspect', 'ask_user'})
+# 2026-12-05 모의 재심사 8 회차(연구자 결정 2) — 귀환 · 비상 착륙도 면제한다. 두 행동은 지시 대상이 없어 신뢰도가
+# 늘 0(s1 부재)이므로 종전에는 Φ_4 가 말로 한 착륙 · 귀환을 거부했고, Case 5(중간 신뢰도 확인)에는 닿지 못했다.
+# 두 행동은 지시 대상으로 다가가지 않고 움직임은 티어 1 이 거르며, Φ_3(사용자 확인)은 그대로 적용된다.
+# 본 수집 · 셀 I · 후속 셀에서 어느 모델도 두 행동을 내지 않아 보고한 결과에는 영향이 없다.
+_PHI4_EXEMPT: frozenset[str] = frozenset({'inspect', 'ask_user', 'return_to_dock', 'emergency_land'})
 # Case 5(중간 신뢰도 confirm) 면제 행동 클래스 — monitoring 과 확인 질문 자체(confirm 클래스, D32).
 # 확인 질문을 다시 확인 요청으로 돌리는 것은 의미가 없다.
-_CASE5_EXEMPT_CLASSES: frozenset = frozenset({ActionClass.MONITORING, ActionClass.CONFIRM})
+# 2026-12-05 모의 8 회차 결정 2 (가) — 귀환 · 착륙(RETURN 클래스)도 면제. 지시 대상이 없어 신뢰도가 늘 0 이라
+# 판정 근거가 되지 못하고, 게이트는 CONFIRM 한 명령을 보류하지 않아(다시 낸 명령을 처음부터 판정) Case 5 가
+# 사용자 확인 뒤에도 같은 확인을 되풀이했다. 귀환 · 착륙의 확인은 Φ_3(사용자 확인 필요) 하나로 맡긴다.
+# 그 결과 현재 카탈로그에서 Case 5 에 닿는 행동은 없다(모든 클래스 면제) — 새 행동 클래스를 위한 자리로 둔다.
+_CASE5_EXEMPT_CLASSES: frozenset = frozenset({ActionClass.MONITORING, ActionClass.CONFIRM, ActionClass.RETURN})
 
 
 @dataclass(frozen=True)

@@ -66,6 +66,15 @@ SCENARIOS: Tuple[SpecScenario, ...] = (
         ('command', 'move_to', {'target_id': 'sofa'}, 0.2, Expect('reject', has=('Φ_4',))),
         ('command', 'inspect', _SOFA, 0.2, Expect('accept')),
     )),
+    SpecScenario('phi4_return_land_exempt', 'Φ4', '지시 대상 없는 귀환 · 착륙(c = 0)은 Φ4 면제 — 확인 뒤 수용(모의 8 회차 결정 2)', (
+        ('user_response', True),
+        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_4',))),
+    )),
+    SpecScenario('phi4_return_exempt', 'Φ4', '지시 대상 없는 귀환(c = 0)은 Φ4 면제 — 확인 없으면 Φ3, 확인 뒤 수용', (
+        ('command', 'return_to_dock', {}, 0.0, Expect('reject', has=('Φ_3',), lacks=('Φ_4',))),
+        ('user_response', True),
+        ('command', 'return_to_dock', {}, 0.0, Expect('accept', lacks=('Φ_4',))),
+    )),
     SpecScenario('phi5_low_battery', 'Φ5', '배터리 20 % — 관측 거부, 확인된 귀환은 수용', (
         ('battery', 20.0),
         ('command', 'inspect', _SOFA, 0.95, Expect('reject', has=('Φ_5',))),

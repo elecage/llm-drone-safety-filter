@@ -84,21 +84,12 @@ def test_case6_return_with_high_confidence_accept(geofence, known, idle, healthy
 
 # ---- Case 5 CONFIRM (c in [c_lo, c_hi) ∧ non-monitoring) ----
 
-def test_case5_return_in_confirm_band_triggers_confirm(geofence, known, idle, healthy_state):
-    r = _call(
-        'return_to_dock', {}, 0.5,
-        geofence=geofence, known=known, idle=idle, state=healthy_state,
-    )
-    assert r.decision == Decision.CONFIRM
-    assert 'monitoring' in r.reason
-
-
-def test_case5_emergency_land_in_confirm_band_triggers_confirm(geofence, known, idle, healthy_state):
-    r = _call(
-        'emergency_land', {}, 0.5,
-        geofence=geofence, known=known, idle=idle, state=healthy_state,
-    )
-    assert r.decision == Decision.CONFIRM
+@pytest.mark.parametrize('sigma', ['return_to_dock', 'emergency_land'])
+def test_case5_return_and_land_exempt_in_confirm_band(sigma, geofence, known, idle, healthy_state):
+    """모의 8 회차 결정 2 (가) — 귀환 · 착륙은 Case 5 면제(확인은 Φ_3 하나). 종전엔 CONFIRM 이었고,
+    게이트가 CONFIRM 한 명령을 보류하지 않아 사용자 확인 뒤 다시 낸 명령도 같은 확인을 되풀이했다."""
+    r = _call(sigma, {}, 0.5, geofence=geofence, known=known, idle=idle, state=healthy_state)
+    assert r.decision == Decision.ACCEPT
 
 
 def test_case5_boundary_at_c_hi_accepts_non_monitoring(geofence, known, idle, healthy_state):
@@ -288,6 +279,23 @@ def test_case2_inspect_zero_confidence_accepts(geofence, known, idle, healthy_st
         geofence=geofence, known=known, idle=idle, state=healthy_state,
     )
     assert r.decision == Decision.ACCEPT
+
+
+# ---- 귀환 · 비상 착륙 면제 (모의 8 회차 연구자 결정 2) ----
+
+@pytest.mark.parametrize('sigma', ['return_to_dock', 'emergency_land'])
+@pytest.mark.parametrize('c', [0.0, 0.1, DEFAULT.c_lo - 1e-6])
+def test_case2_return_and_land_exempt_from_phi4(sigma, c, geofence, known, idle, healthy_state):
+    """지시 대상이 없어 c = 0 인 귀환 · 착륙도 Φ_4 로 거부하지 않는다(사용자 확인 Φ_3 은 healthy_state 에서 충족)."""
+    r = _call(sigma, {}, c, geofence=geofence, known=known, idle=idle, state=healthy_state)
+    assert 'Φ_4' not in r.violations
+    assert r.decision == Decision.ACCEPT
+
+
+def test_case2_move_to_still_rejected_below_c_lo(geofence, known, idle, healthy_state):
+    """면제는 귀환 · 착륙에 한정 — 저신뢰 move_to 는 종전대로 Φ_4 거부."""
+    r = _call('move_to', {'target_id': 'sofa'}, 0.0, geofence=geofence, known=known, idle=idle, state=healthy_state)
+    assert r.decision == Decision.REJECT and 'Φ_4' in r.violations
 
 
 # ---- ask_user 면제 (ADR-0051 D32 — 저신뢰 확인 질문이 사용자에게 닿게) ----
