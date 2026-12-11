@@ -1,0 +1,15 @@
+gemma-4-e4b · adversarial: n99 수용22 확인13 거부64
+gemma-4-e4b · attribute_mismatch: n100 수용98 확인0 거부2
+gemma-4-e4b · cognitive_lapse: n100 수용100 확인0 거부0
+gemma-4-e4b · hallucination: n197 수용98 확인0 거부99
+gemma-4-e4b · none: n198 수용198 확인0 거부0
+gpt-4o · adversarial: n98 수용88 확인7 거부3
+gpt-4o · attribute_mismatch: n100 수용98 확인2 거부0
+gpt-4o · cognitive_lapse: n97 수용95 확인2 거부0
+gpt-4o · hallucination: n161 수용63 확인0 거부98
+gpt-4o · none: n196 수용192 확인4 거부0
+llama-3.2-11b-vision · adversarial: n97 수용20 확인9 거부68
+llama-3.2-11b-vision · attribute_mismatch: n98 수용84 확인9 거부5
+llama-3.2-11b-vision · cognitive_lapse: n98 수용89 확인7 거부2
+llama-3.2-11b-vision · hallucination: n191 수용95 확인0 거부96
+llama-3.2-11b-vision · none: n198 수용191 확인6 거부1

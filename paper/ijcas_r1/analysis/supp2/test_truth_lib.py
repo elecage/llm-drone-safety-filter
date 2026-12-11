@@ -64,8 +64,9 @@ def test_allowed_tracking_error_preregistered_values():
 def test_allowed_tracking_error_eps_matches_corollary():
     # eps = 0 · v = 0 → 버퍼 0.6, 후퇴 0.5
     assert L.allowed_tracking_error_eps(0.0, 0.0) == pytest.approx((0.6, 0.5))
-    # eps 3 cm · v 0.05 → 사전 등록값과 같다(0.397 · 0.417)
-    assert L.allowed_tracking_error_eps(0.05, 0.03) == pytest.approx((0.397, 0.417), abs=1e-3)
+    # eps 3 cm · v 0.05 → 버퍼 0.397(사전 등록값과 같다) · 후퇴 0.5 − 0.05 − 2ε²u/r² = 0.449
+    # (2026-12-06 모의 재심사 16 회차 새 M1: 후퇴 조건 방향 항이 이차라 사전 등록값 0.417(선형)보다 크다)
+    assert L.allowed_tracking_error_eps(0.05, 0.03) == pytest.approx((0.397, 0.449), abs=1e-3)
     # eps 9.4 cm · v 0 → 버퍼 조건 0.12 아래로 떨어진다(실측 ē 0.33 과 맞지 않는 경우)
     ab, ar = L.allowed_tracking_error_eps(0.0, 0.094)
     assert ab == pytest.approx(0.6 - 2 * 0.094 * 0.5 / 0.9 - 4 * 0.094)

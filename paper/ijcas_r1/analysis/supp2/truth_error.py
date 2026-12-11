@@ -40,6 +40,7 @@
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
 import math
 import sys
@@ -52,9 +53,12 @@ sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(REPO / 'paper' / 'ijcas_r1' / 'analysis' / 'fullrun' / 'final_t16'))
 import truth_lib as L  # noqa: E402
 import gap_in_band as G  # noqa: E402  (extract_t14 를 경로와 함께 불러온다)
+import truth_hyp as TH  # noqa: E402
 
 x14 = G.x14
 H0 = 0.15
+READ_EKF: list = []
+SERIES_DIR = None  # --series 로 정하면 시행별 시계열 CSV 를 쓴다(셀 A 그림)
 TOPIC_GT = '/eval/ground_truth/drone_pose'
 TOPIC_GT_TIMING = '/eval/ground_truth/relay_timing'
 
@@ -71,7 +75,7 @@ def read_truth(bag_dir: Path):
     reader.open(rb.StorageOptions(uri=str(bag_dir), storage_id='sqlite3'),
                 rb.ConverterOptions(input_serialization_format='cdr', output_serialization_format='cdr'))
     types = {t.name: t.type for t in reader.get_all_topics_and_types()}
-    px4, gt, tm = [], [], []
+    px4, gt, tm, ekf = [], [], [], []
     while reader.has_next():
         topic, data, t_ns = reader.read_next()
         if topic not in (x14.TOPIC_POSITION, TOPIC_GT, TOPIC_GT_TIMING):
@@ -81,12 +85,14 @@ def read_truth(bag_dir: Path):
         if topic == x14.TOPIC_POSITION:
             px4.append((t, int(msg.timestamp) * 1e-6, int(msg.timestamp_sample) * 1e-6,
                         x14.ned_to_enu((float(msg.x), float(msg.y), float(msg.z)))))
+            ekf.append((x14.ned_to_enu((float(msg.vx), float(msg.vy), float(msg.vz))), float(msg.eph), float(msg.epv)))
         elif topic == TOPIC_GT:
             p, o = msg.pose.position, msg.pose.orientation
             gt.append((t, x14.stamp_to_s(msg.header.stamp), (float(p.x), float(p.y), float(p.z)),
                        (float(o.x), float(o.y), float(o.z), float(o.w))))
         else:
             tm.append((t, x14.stamp_to_s(msg.header.stamp), float(msg.point.x), float(msg.point.y)))
+    READ_EKF[:] = ekf  # 시계열 덤프용(속도 · EKF 표준편차, px4 와 같은 순서)
     return px4, gt, tm, sorted(types)
 
 
@@ -109,6 +115,16 @@ def process(run_dir: Path, bb: str, trial_dir: Path, delta: float, ratio_run: fl
         return row
     meta = x14.load_trial_metadata(trial_dir / 'trial_meta.yaml')
     px4, gt, tm, topics = read_truth(mp.parent)
+    # PX4 위치 메시지 가운데 timestamp 의 시간 기준이 나머지와 다른 것(셀 E 에서 시행당 1 개, 벽시계 흐름에 약 275 s 의
+    # 부팅 기준 시각이 섞임, 2026-12-02)은 시각 사상 · 상태 나이에 넣으면 나이가 약 1.8e9 s 로 잡힌다. 기록 시각과의
+    # 차이가 중앙값에서 10 s 넘게 벗어나는 표본을 빼고 수만 센다(위치 · 오차 계산에서는 참값 범위 밖이라 원래 빠짐).
+    off = sorted(t - ts for t, ts, _, _ in px4)
+    med = off[len(off) // 2] if off else 0.0
+    keep = [i for i, (t, ts, tsam, _) in enumerate(px4) if abs((t - ts) - med) <= 10.0 and abs((t - tsam) - med) <= 10.0]
+    row['n_px4_bad_stamp'] = len(px4) - len(keep)
+    if len(keep) < len(px4):
+        px4 = [px4[i] for i in keep]
+        READ_EKF[:] = [READ_EKF[i] for i in keep]
     row['n_px4'], row['n_truth'] = len(px4), len(gt)
     if TOPIC_GT not in topics or len(gt) < 3:
         row['note'] = '참값 토픽 없음'
@@ -227,6 +243,10 @@ def process(run_dir: Path, bb: str, trial_dir: Path, delta: float, ratio_run: fl
     gaps = [L.wall_gap(pw[1], L.yaw_enu_from_quat(*qq)) for _, _, pw, qq in gt]
     row['wall_gap_min'] = _f(min(gaps))
     row['wall_contact'] = int(any(g <= L.WALL_CONTACT_GAP_M for g in gaps))
+    # 천장 틈(ADR-0051 D53) — 참값 world z. 천장 없는 장면은 2.4 m 가상 면까지의 틈이다.
+    cgaps = [L.ceiling_gap(pw[2]) for _, _, pw, _ in gt]
+    row['ceiling_gap_min'] = _f(min(cgaps))
+    row['ceiling_contact'] = int(any(g <= L.WALL_CONTACT_GAP_M for g in cgaps))
     # 추종 오차(띠 R3) — extract_t14 와 같은 함수
     extra = x14.read_extra(mp.parent)
     if extra['pos'] and extra['sp']:
@@ -261,6 +281,55 @@ def process(run_dir: Path, bb: str, trial_dir: Path, delta: float, ratio_run: fl
         #      + 기체 최대 속력 × (띠 안 측정에 쓰인 참값 표본의 경로 지연 변동분 최대 + 그 표본의 host → bag 지연 최대). gz 발행 → host 수신과
         #      상수 몫은 bag 으로 볼 수 없어 이 상계에 없다(D35). 필요한 값이 없거나, 띠 안 표본 가운데
         #      참값으로 재지 못한 것이 있으면(중계 도중 끊김 등) 판정하지 않는다('') — Codex 리뷰 #635.
+        # 따름정리 5 가정 점검(모의 4 회차 셀 A, 2026-12-01) — H3 기체 속력 · H5 계산 간격 · H9 초기 조건.
+        #   H5: 안전 명령(bag 기록 시각) 간격 T_k. 띠(g ≤ η = H0) 안 주기는 γ T_k ≤ 1, 밖은 g(t_k) ≥ T_k (v̄_drone + v̄_user).
+        #       v̄_drone 은 이 시행의 PX4 추정 속력 최대. 마지막 명령 뒤 bag 끝까지는 명령이 없어 세지 않는다.
+        #   H9: 첫 안전 명령 시각의 g ≥ 0 (추정 위치 기준).
+        v_drone = max((math.hypot(*v) for _, _, v in extra['pos']), default=None)
+        pos_t = [tp for tp, _, _ in extra['pos']]
+
+        def g_at(t):
+            i = max(0, min(len(pos_t) - 1, bisect.bisect_left(pos_t, t)))
+            tp, pp, _ = extra['pos'][i]
+            return math.dist(pp, user_at(tp)) - gain * r_min - delta
+        sp_t = [t for t, _ in extra['sp']]
+        h5_bad, t_band_max, t_max = 0, 0.0, 0.0
+        v_u = L.LEVEL_V_USER.get(level, 0.0)
+        for t0, t1 in zip(sp_t, sp_t[1:]):
+            T, g0 = t1 - t0, g_at(t0)
+            t_max = max(t_max, T)
+            if g0 <= H0:
+                t_band_max = max(t_band_max, T)
+                h5_bad += L.GAMMA * T > 1.0
+            elif v_drone is not None:
+                h5_bad += g0 < T * (v_drone + v_u)
+        row.update(v_max_drone=_f(v_drone), cmd_interval_max=_f(t_max), cmd_interval_band_max=_f(t_band_max),
+                   h5_violations=h5_bad, g_first_cmd=_f(g_at(sp_t[0]) if sp_t else None))
+        if SERIES_DIR is not None:
+            tr_at = {round(smp.t, 6): smp.e for smp in sv}
+            # 파일 이름에 의도해석기를 붙인다 — 여러 모델 셀(C · C′ · C3)에서 같은 시행 이름이 서로 덮어쓰던 문제(2026-12-02)
+            out = Path(SERIES_DIR) / f'{run_dir.name}__{tid}__bb-{bb}.csv'
+            with out.open('w', newline='') as f:
+                w = csv.writer(f)
+                w.writerow(['t', 'd_est', 'd_truth', 'est_err', 'r_decl', 'r_enf', 'c', 'track_err', 'r_min', 'beta',
+                            'ex', 'ey', 'ez', 'z_est', 'z_truth', 'vx', 'vy', 'vz', 'eph', 'epv',
+                            'x_est', 'y_est', 'ux', 'uy', 'uz'])
+                span = (r_max - r_min) or 1.0
+                ekf = list(READ_EKF)
+                for i, (t, ts, tsam, p) in enumerate(px4):
+                    q = L.interp_at(g_stamp, g_loc, tsam)
+                    vv, eph, epv = ekf[i] if i < len(ekf) else ((float('nan'),) * 3, float('nan'), float('nan'))
+                    err = ('', '', '') if q is None else tuple(round(a - b, 4) for a, b in zip(q, p))
+                    u = user_at(t)
+                    r = r_at(t)
+                    w.writerow([round(t - t_first, 3), round(math.dist(p, u), 4),
+                                '' if q is None else round(math.dist(q, u), 4),
+                                '' if q is None else round(math.dist(q, p), 4), round(r, 4),
+                                round(gain * r + delta, 4), round(1.0 - (r - r_min) / span, 4),
+                                '' if tr_at.get(round(t, 6)) is None else round(tr_at[round(t, 6)], 4), r_min, beta,
+                                *err, round(p[2], 4), '' if q is None else round(q[2], 4),
+                                *(round(x, 4) for x in vv), round(eph, 4), round(epv, 4),
+                                round(p[0], 4), round(p[1], 4), *(round(x, 4) for x in u)])
         covered = L.band_covered(n_band_in, len(see_band))
         seen = row.get('seen_band_max') if covered else None
         v_max = max((math.hypot(*v) for _, _, v in extra['pos']), default=None)
@@ -268,11 +337,21 @@ def process(run_dir: Path, bb: str, trial_dir: Path, delta: float, ratio_run: fl
         v_user = L.LEVEL_V_USER.get(level, 0.0)
         if seen not in ('', None) and v_max is not None and len(path) == 2 and track_ok:
             eps = seen + v_max * sum(path)
-            ab, ar = L.allowed_tracking_error_eps(v_user, eps)
+            ab, ar = L.allowed_tracking_error_eps(v_user, eps, beta)
             row.update(eps_measured=_f(eps), allowed_buffer=_f(ab), allowed_retreat=_f(ar),
                        within_bounds=int(max(e3v) <= min(ab, ar)))
         else:
             row.update(eps_measured='', allowed_buffer='', allowed_retreat='', within_bounds='')
+        # 참값 기준 가정 판정(외부 모의 심사 7 회차 Major 1) — truth_hyp 머리주석. 열 이름 끝 _tb.
+        pd = row.get('host_to_bag_max')   # 참값 경로 지연 변동은 truth_hyp 이 계산 시각마다 더한다
+        pd = None if pd in ('', None) else pd
+        try:
+            holds = TH.hold_times(mp.parent)
+        except Exception:  # noqa: BLE001 — 상태 토픽을 못 읽으면 전달 조건은 판정하지 않는다
+            holds = None
+        dt = row.get('min_dist_truth')
+        row.update(TH.judge(px4, g_rec, g_stamp, g_loc, extra['sp'], user_at, r_min, beta, delta,
+                            L.LEVEL_V_USER.get(level, 0.0), pd, holds, None if dt in ('', None) else dt))
     return row
 
 
@@ -301,7 +380,12 @@ def main() -> int:
     ap.add_argument('--runs', nargs='+', required=True, help='run 폴더(…/results/runs/<run>)')
     ap.add_argument('--out', default=None, help='시행별 CSV')
     ap.add_argument('--smoke', action='store_true', help='스모크 판정 — 한 시행이라도 실패면 exit 1')
+    ap.add_argument('--series', default=None, help='시행별 시계열 CSV 폴더(참값 · 추정 거리, 선언 · 집행 반경, 신뢰도, 추종 오차)')
     a = ap.parse_args()
+    global SERIES_DIR
+    if a.series:
+        Path(a.series).mkdir(parents=True, exist_ok=True)
+        SERIES_DIR = a.series
     rows = []
     for rd in a.runs:
         run_dir = Path(rd)

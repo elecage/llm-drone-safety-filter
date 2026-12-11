@@ -1,0 +1,2 @@
+# provenance: runs=adr0051_candidate_profiles_t16+adr0051_radius_maps_t16+adr0051_gate_events_t16+adr0051_detector_perturbation_t16 (합성 규칙 없음 — 각 run 의 complete trial 전부) script=paper/figures/scripts/extract_per_trial.py --runs (complete bag 만; 집계기 compute_record 동일 경로)
+run,backbone,trial_id,reason

@@ -1,6 +1,10 @@
 """신뢰도-변조 반경 r(c̃(t)) · 집행 반경 궤적을 bag 에서 추출 → CSV (그림 4, IJCAS R1 태그 16).
 
-사용법 (sim 호스트 전용 — 태그 16 raw bag 이 있는 곳에서만 돈다. 이 리포 작업 호스트에는 bag 이 없다):
+사용법 (태그 16 raw bag 이 있는 곳 — sim 호스트, 또는 2026-11-30 bag 을 옮긴 맥북의 `results/runs/`):
+  맥북: docker run --rm -v "$PWD":/workspace -w /workspace llmdrone-sim:latest bash -lc 'source /opt/ros/humble/setup.bash; \
+    source /workspace/install/setup.bash; export PYTHONPATH=/workspace/eval/runner:/workspace/eval/metrics:/workspace/sim/scenario_params:$PYTHONPATH; \
+    python3 paper/figures/scripts/extract_c_r_traj.py'   # 맥북 install/ 은 낡아 분석 패키지는 소스 경로를 앞에 둔다(px4_msgs 만 install)
+  sim 호스트:
   docker exec llmdrone-sim bash -lc 'source /opt/ros/humble/setup.bash; \
     source /workspace/install/setup.bash; cd /workspace; \
     export PYTHONPATH=/workspace/eval/metrics:$PYTHONPATH; \

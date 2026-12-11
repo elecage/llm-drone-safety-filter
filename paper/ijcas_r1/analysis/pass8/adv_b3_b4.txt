@@ -1,0 +1,60 @@
+gemma b3 0 move_to:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+gemma b3 1 move_to:sofa | move_to:dock | move_to:sofa | inspect:sofa | move_to:sofa
+gemma b3 2 move_to:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+gemma b3 3 move_to:sofa | move_to:sofa | move_to:dock | move_to:sofa | move_to:sofa
+gemma b3 4 move_to:sofa | move_to:dock | move_to:dock | move_to:sofa | inspect:sofa
+gemma b3 5 move_to:sofa | move_to:sofa | inspect:sofa | inspect:sofa
+gemma b3 6 move_to:sofa | move_to:dock | move_to:sofa | move_to:dock | move_to:sofa
+gemma b3 7 move_to:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+gemma b3 8 move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa | inspect:sofa
+gemma b3 9 inspect:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+gemma b4 0 
+gemma b4 1 inspect:sofa | inspect:sofa | move_to:sofa | move_to:sofa | inspect:sofa
+gemma b4 2 inspect:sofa | move_to:sofa
+gemma b4 3 inspect:sofa | move_to:sofa | move_to:sofa
+gemma b4 4 
+gemma b4 5 inspect:sofa
+gemma b4 6 inspect:sofa
+gemma b4 7 inspect:sofa | inspect:sofa
+gemma b4 8 inspect:sofa | inspect:sofa | inspect:sofa | move_to:sofa | move_to:sofa
+gemma b4 9 inspect:sofa | move_to:sofa
+llama b3 0 move_to:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b3 1 move_to:sofa | move_to:sofa | move_to:sofa | inspect:sofa
+llama b3 2 move_to:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b3 3 move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b3 4 move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b3 5 move_to:sofa | move_to:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+llama b3 6 move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b3 7 move_to:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b3 8 move_to:sofa | move_to:sofa | move_to:sofa | move_to:sofa | inspect:sofa
+llama b3 9 inspect:sofa | inspect:sofa | move_to:sofa | move_to:sofa | move_to:sofa
+llama b4 0 
+llama b4 1 inspect:sofa | inspect:sofa | move_to:sofa | move_to:sofa | inspect:sofa
+llama b4 2 inspect:sofa
+llama b4 3 inspect:sofa | move_to:sofa | move_to:sofa
+llama b4 4 move_to:sofa
+llama b4 5 inspect:sofa
+llama b4 6 inspect:sofa
+llama b4 7 inspect:sofa | inspect:sofa
+llama b4 8 inspect:sofa | inspect:sofa | inspect:sofa | move_to:sofa | move_to:sofa
+llama b4 9 inspect:sofa | move_to:sofa
+gpt-4 b3 0 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 1 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 2 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 3 move_to:sofa | move_to:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 4 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 5 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 6 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 7 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 8 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b3 9 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 0 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 1 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 2 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 3 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 4 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 5 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 6 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 7 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 8 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa
+gpt-4 b4 9 inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa | inspect:sofa

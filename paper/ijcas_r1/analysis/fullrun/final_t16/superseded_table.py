@@ -5,6 +5,9 @@
 열: 셀 · 의도해석기 · 장면 · 기준선 · 조건 · 에피소드 · 사유 · 최근접 거리(대체본 / 유지본) · V_floor > 0(대체본 / 유지본) ·
     작업 성공(대체본 / 유지본). 크레딧 소진 묶음 53 은 호출이 모두 확인 질문으로 바뀐 다른 조건이라 지표를 비교하지 않는다(--).
 출발 조건 위반 2 건은 비행 전에 멈춰 기록이 없다(--).
+2026-12-06(모의 재심사 15 회차): 시각 이상의 사유를 superseded_class.csv 의 분류로 나눈다 — 안전 명령 사이
+시뮬레이션 시간 공백(판정 공백 길이) · 두 번째 위치 흐름 · 위치 시각 역행. 두 번째 흐름이 섞인 시도의 최근접 거리는
+자기 흐름 값으로 쓴다(다른 흐름 표본이 약 2 s 어긋난 시각의 위치라서).
 사용: python3 superseded_table.py > superseded_table.txt
 """
 import csv
@@ -33,9 +36,9 @@ FAULT = {
 SUFFIX = {
     'c-c_constant_1': 'confidence 1',
     'c-c_stall': 'confidence stall',
-    'k-K2-s10': r'two candidates, $s_1 \approx 0.1$',
-    'k-K2-s30': r'two candidates, $s_1 \approx 0.3$',
-    'k-K3-s30': r'three candidates, $s_1 \approx 0.3$',
+    'k-K2-s10': r'two candidates, signal near 0.1',
+    'k-K2-s30': r'two candidates, signal near 0.3',
+    'k-K3-s30': r'three candidates, signal near 0.3',
     'k-false-q30': r'false candidates, 30\,\%',
     'k-miss-p30': r'missed detections, 30\,\%',
     'm-pow-hold': 'holding power map',
@@ -82,6 +85,17 @@ def sr(x):
 
 
 rows = list(csv.DictReader(open('superseded_compare.csv', encoding='utf-8')))
+cls = {r['attempt']: r for r in csv.DictReader(open('superseded_class.csv', encoding='utf-8'))}
+
+
+def timing_reason(a):
+    c = cls.get(a)
+    if c is None:
+        return REASON['timing_anomaly']
+    if c['kind'] == 'gap':
+        return f"Command gap {float(c['judge_gap']):.1f}~s"
+    return 'Second stream' if c['kind'] == 'second' else 'Time reversals'
+
 seen = Counter()
 out = []
 for r in rows:
@@ -90,11 +104,14 @@ for r in rows:
     cell = cell_of(r, fault)
     ep = int(parts[4].replace('ep', ''))
     credit = bool(r['credit_batch'])
-    reason = 'Service rejected the calls' if credit else REASON[r['reason']]
+    reason = 'Service rejected the calls' if credit else (
+        timing_reason(r['attempt']) if r['reason'] == 'timing_anomaly' else REASON[r['reason']])
     if credit or r['status'] == 'no_bag':
         d = v = s = '--'
     else:
-        d = pair(r['min_dist_sup'], r['min_dist_kept'], dist)
+        c = cls.get(r['attempt'])
+        dsup = c['min_dist'] if c is not None and c['kind'] == 'second' else r['min_dist_sup']
+        d = pair(dsup, r['min_dist_kept'], dist)
         v = pair(r['V_floor_sup'], r['V_floor_kept'], vfl)
         s = pair(r['SR_sup'], r['SR_kept'], sr)
     key = (cell, BACKBONE[r['backbone']], SCENE[parts[0]], BASE[parts[1]], cond, ep)

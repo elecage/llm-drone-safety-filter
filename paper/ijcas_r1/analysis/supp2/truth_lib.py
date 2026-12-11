@@ -31,6 +31,10 @@ BOX_H = 0.235
 ROTORS = [(0.0935, -0.107), (-0.0935, 0.107), (0.0935, 0.107), (-0.0935, -0.107)]
 R_ROTOR = 0.128
 WALL_CONTACT_GAP_M = 0.01  # wall_gap_summary 와 같은 접촉 기준(틈 ≤ 1 cm 표본 1 개 이상)
+# ADR-0051 D53 천장 셀 — 천장 안쪽 면 world z 2.4 m(livingroom_base_ceiling.sdf), 기체 윗면 = 기준점 위 0.055 m
+# (충돌 상자 높이 0.11 의 반, 로터 원판 0.03 + 0.0025 보다 높음). 기울기는 무시한다(상한 쪽으로 작은 오차).
+CEILING_Z = 2.4
+HULL_TOP = 0.055
 
 
 def world_to_local(p_world: Vec3, spawn: Vec3) -> Vec3:
@@ -48,6 +52,12 @@ def wall_gap(y_world: float, yaw_enu: float) -> float:
     box = BOX_H * (abs(ct) + abs(st))
     rot = max(bx * st + by * ct for bx, by in ROTORS) + R_ROTOR
     return WALL_Y - (y_world + max(box, rot))
+
+
+
+def ceiling_gap(z_world: float) -> float:
+    """2.4 m 천장 면까지 틈 [m] — 천장 없는 장면에서는 같은 높이의 가상 면까지 틈."""
+    return CEILING_Z - (z_world + HULL_TOP)
 
 
 GAP_TOL_S = 1e-6
@@ -208,14 +218,18 @@ def allowed_tracking_error(level: str) -> Optional[Tuple[float, float]]:
 R_MIN_M, BETA, GAMMA, U_MAX = 0.9, 1.0 / 6.0, 4.0, 0.5
 
 
-def allowed_tracking_error_eps(v_user: float, eps: float) -> Tuple[float, float]:
-    """실측 위치 오차 상계 eps [m] · 사용자 속도 v_user [m/s] 에서 (버퍼 조건 허용 ē, 후퇴 조건 허용 ē).
+def allowed_tracking_error_eps(v_user: float, eps: float, beta: float = BETA) -> Tuple[float, float]:
+    """실측 위치 오차 상계 eps [m] · 사용자 속도 v_user [m/s] · 버퍼 비율 beta 에서 (버퍼 조건 허용 ē, 후퇴 조건 허용 ē).
 
-    버퍼: γβ r_min ≥ w = ē + v_user + 2 eps u_max / r_min + γ eps.  후퇴 (C): ē + v_user + 2 eps u_max / r_min ≤ u_max.
+    beta 기본값은 태그 16 명목 1/6. 셀 A(모의 4 회차, β 0.35)처럼 시행 구성이 β 를 바꾸면 그 값을 넘긴다.
+
+    버퍼: γβ r_min ≥ w = ē + v_user + 2 eps u_max / r_min + γ eps.  후퇴 (C): ē + v_user + 2 eps² u_max / r_min² ≤ u_max
+    (2026-12-06 모의 재심사 16 회차 M1 — 종전 선형 방향 항은 이차항을 버린 약한 꼴, truth_hyp.conditions 주석).
     사전 등록값(allowed_tracking_error)은 eps 의 지연 몫 3 cm 가정(철회한 /clock 기반 값)이라 따로 둔다.
     """
     k = 2.0 * eps * U_MAX / R_MIN_M
-    return GAMMA * BETA * R_MIN_M - v_user - k - GAMMA * eps, U_MAX - v_user - k
+    k_ret = 2.0 * eps * eps * U_MAX / (R_MIN_M * R_MIN_M)
+    return GAMMA * beta * R_MIN_M - v_user - k - GAMMA * eps, U_MAX - v_user - k_ret
 
 
 # 참값 기록 구간 밖에서 범위 점검을 면제하는 최대 폭 [s]. 스모크에서 bag 이 참값보다 늦게 닫힌 끝은 시행마다

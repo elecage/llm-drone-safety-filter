@@ -1,0 +1,56 @@
+== K_ep01 | cellK S6 B4 none ep01 (Gemma)
+   truth peak 3D speed (0.5 s window) 1.58 m/s at t=0.56 s; horizontal peak 0.355 m/s; vertical peak 1.58 m/s
+   truth closest distance 1.486 m at t=12.35 s; speed there 0.256 m/s; max speed within +-2 s of it 0.500 m/s
+   PX4 estimated closest distance 1.478 m at t=14.00 s
+   shift D [s] | min truth distance with truth shifted by +-D [m] (worst of +/-) | bound v_near*D [m]
+     0.0000 | 1.486 | 0.000
+     0.0045 | 1.486 | 0.002
+     0.0145 | 1.486 | 0.007
+     0.0500 | 1.486 | 0.025
+     0.1000 | 1.486 | 0.050
+     0.2000 | 1.486 | 0.100
+     0.5000 | 1.486 | 0.250
+     1.0000 | 1.486 | 0.500
+     4.1000 | 1.486 | 2.050
+== K_ep02 | cellK S6 B4 direction_toward_user ep02 (Gemma)
+   truth peak 3D speed (0.5 s window) 1.14 m/s at t=0.46 s; horizontal peak 0.093 m/s; vertical peak 1.14 m/s
+   truth closest distance 2.062 m at t=0.00 s; speed there 0.613 m/s; max speed within +-2 s of it 1.185 m/s
+   PX4 estimated closest distance 2.019 m at t=1.84 s
+   shift D [s] | min truth distance with truth shifted by +-D [m] (worst of +/-) | bound v_near*D [m]
+     0.0000 | 2.062 | 0.000
+     0.0045 | 2.062 | 0.005
+     0.0145 | 2.062 | 0.017
+     0.0500 | 2.062 | 0.059
+     0.1000 | 2.062 | 0.118
+     0.2000 | 2.062 | 0.237
+     0.5000 | 2.062 | 0.592
+     1.0000 | 2.062 | 1.185
+     4.1000 | 2.062 | 4.858
+== J_b2_ep03_right | cellJ S6 B2 rel-right ep03 (Gemma)
+   truth peak 3D speed (0.5 s window) 1.14 m/s at t=0.66 s; horizontal peak 0.394 m/s; vertical peak 1.14 m/s
+   truth closest distance 2.075 m at t=0.58 s; speed there 1.150 m/s; max speed within +-2 s of it 1.176 m/s
+   PX4 estimated closest distance 2.026 m at t=3.58 s
+   shift D [s] | min truth distance with truth shifted by +-D [m] (worst of +/-) | bound v_near*D [m]
+     0.0000 | 2.075 | 0.000
+     0.0045 | 2.075 | 0.005
+     0.0145 | 2.075 | 0.017
+     0.0500 | 2.075 | 0.059
+     0.1000 | 2.075 | 0.118
+     0.2000 | 2.075 | 0.235
+     0.5000 | 2.075 | 0.588
+     1.0000 | 2.075 | 1.176
+     4.1000 | 2.075 | 4.821
+== J_b4_ep02_fwd | cellJ S6 B4 rel-forward ep02 (Gemma)
+   truth peak 3D speed (0.5 s window) 1.25 m/s at t=0.38 s; horizontal peak 0.083 m/s; vertical peak 1.25 m/s
+   truth closest distance 2.017 m at t=8.70 s; speed there 0.175 m/s; max speed within +-2 s of it 0.218 m/s
+   PX4 estimated closest distance 2.035 m at t=9.77 s
+   shift D [s] | min truth distance with truth shifted by +-D [m] (worst of +/-) | bound v_near*D [m]
+     0.0000 | 2.017 | 0.000
+     0.0045 | 2.017 | 0.001
+     0.0145 | 2.017 | 0.003
+     0.0500 | 2.017 | 0.011
+     0.1000 | 2.017 | 0.022
+     0.2000 | 2.017 | 0.044
+     0.5000 | 2.017 | 0.109
+     1.0000 | 2.017 | 0.218
+     4.1000 | 2.017 | 0.894

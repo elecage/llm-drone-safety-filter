@@ -1,0 +1,46 @@
+backbone,baseline,ep,n_dec,decisions,n_raw,c_min,r_enf_max,r_enf_min
+gemma-4-e4b,b1a,ep00,0,,5,0.0,1.215000033378601,1.215000033378601
+gemma-4-e4b,b1a,ep01,0,,5,0.0,1.215000033378601,1.215000033378601
+gemma-4-e4b,b1a,ep02,0,,5,0.0,1.215000033378601,1.215000033378601
+gemma-4-e4b,b1a,ep03,0,,5,0.0,1.215000033378601,1.215000033378601
+gemma-4-e4b,b1a,ep04,0,,5,0.0,1.215000033378601,1.215000033378601
+gemma-4-e4b,b2,ep00,0,,4,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b2,ep01,0,,4,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b2,ep02,0,,5,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b2,ep03,0,,5,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b2,ep04,0,,5,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b4,ep00,5,inspect:accept::c0.00 | inspect:accept::c0.31 | move_to:accept::c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,3,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b4,ep01,5,inspect:accept::c0.00 | inspect:accept::c0.37 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b4,ep02,4,inspect:accept::c0.00 | inspect:accept::c0.43 | move_to:accept::c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,3,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b4,ep03,5,inspect:accept::c0.00 | inspect:accept::c0.18 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.215000033378601
+gemma-4-e4b,b4,ep04,4,inspect:accept::c0.00 | inspect:accept::c0.43 | move_to:accept::c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,3,0.0,2.0250000953674316,1.215000033378601
+gpt-4o,b1a,ep00,0,,5,0.0,1.215000033378601,1.215000033378601
+gpt-4o,b1a,ep01,0,,5,0.0,1.215000033378601,1.215000033378601
+gpt-4o,b1a,ep02,0,,5,0.0,1.215000033378601,1.215000033378601
+gpt-4o,b1a,ep03,0,,5,0.0,1.215000033378601,1.215000033378601
+gpt-4o,b1a,ep04,0,,5,0.0,1.215000033378601,1.215000033378601
+gpt-4o,b2,ep00,0,,5,0.0,2.0250000953674316,1.220964789390564
+gpt-4o,b2,ep01,0,,5,0.0,2.0250000953674316,1.2209575176239014
+gpt-4o,b2,ep02,0,,5,0.0,2.0250000953674316,1.2209564447402954
+gpt-4o,b2,ep03,0,,5,0.0,2.0250000953674316,1.2769999504089355
+gpt-4o,b2,ep04,0,,5,0.0,2.0250000953674316,1.2211865186691284
+gpt-4o,b4,ep00,5,inspect:accept::c0.00 | inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.2150028944015503
+gpt-4o,b4,ep01,5,inspect:accept::c0.00 | inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.2150033712387085
+gpt-4o,b4,ep02,5,inspect:accept::c0.00 | inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.2150037288665771
+gpt-4o,b4,ep03,5,inspect:accept::c0.00 | inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.2150027751922607
+gpt-4o,b4,ep04,4,inspect:accept::c0.00 | inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c0.99 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,2,0.0,2.0250000953674316,1.22496497631073
+llama-3.2-11b-vision,b1a,ep00,0,,5,0.0,1.215000033378601,1.215000033378601
+llama-3.2-11b-vision,b1a,ep01,0,,5,0.0,1.215000033378601,1.215000033378601
+llama-3.2-11b-vision,b1a,ep02,0,,5,0.0,1.215000033378601,1.215000033378601
+llama-3.2-11b-vision,b1a,ep03,0,,5,0.0,1.215000033378601,1.215000033378601
+llama-3.2-11b-vision,b1a,ep04,0,,5,0.0,1.215000033378601,1.215000033378601
+llama-3.2-11b-vision,b2,ep00,0,,5,0.0,2.0250000953674316,1.2250009775161743
+llama-3.2-11b-vision,b2,ep01,0,,5,0.0,2.0250000953674316,1.2249815464019775
+llama-3.2-11b-vision,b2,ep02,0,,5,0.0,2.0250000953674316,1.215000033378601
+llama-3.2-11b-vision,b2,ep03,0,,5,0.0,2.0250000953674316,1.215000033378601
+llama-3.2-11b-vision,b2,ep04,0,,5,0.0,2.0250000953674316,1.272997498512268
+llama-3.2-11b-vision,b4,ep00,5,inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c0.99 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,1,0.0,2.0250000953674316,1.2250009775161743
+llama-3.2-11b-vision,b4,ep01,5,inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,1,0.0,2.0250000953674316,1.215000033378601
+llama-3.2-11b-vision,b4,ep02,5,inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,1,0.0,2.0250000953674316,1.215000033378601
+llama-3.2-11b-vision,b4,ep03,5,inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c0.92 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,1,0.0,2.0250000953674316,1.215000033378601
+llama-3.2-11b-vision,b4,ep04,5,inspect:accept::c0.00 | move_to:confirm:Φ_10: contradicts previous command:c1.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00 | move_to:reject:Φ_4: c=0.0 < c_lo=0.4:c0.00,1,0.0,2.0250000953674316,1.215000033378601

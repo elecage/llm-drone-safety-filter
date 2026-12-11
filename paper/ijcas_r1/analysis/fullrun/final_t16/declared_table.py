@@ -37,7 +37,8 @@ groups[('User disturbance', 'B1a')] = rows_where(lambda r: r['run'] == R('user_d
 groups[('', 'B2, live estimator')] = rows_where(lambda r: r['run'] == R('user_disturbance') and r['baseline'] == 'b2' and r['confidence'] in ('', 'live'))
 groups[('', 'B2, confidence 1')] = rows_where(lambda r: r['run'] == R('user_disturbance') and r['baseline'] == 'b2' and r['confidence'] not in ('', 'live'))
 groups[('Contention', 'B2')] = rows_where(lambda r: r['run'] == R('contention'))
-groups[('Synthetic confidence (1, 0.5, stall)', 'B2')] = rows_where(lambda r: r['run'] == R('sensitivity') and r['sensitivity'] in ('', 'nominal'))
+groups[('Synthetic confidence (1, 0.5, stall)', 'B2')] = rows_where(lambda r: r['run'] == R('sensitivity') and r['sensitivity'] in ('', 'nominal')
+                                                                    and r.get('confidence') in ('c_constant_1', 'c_constant_mid', 'c_stall'))  # 같은 run 의 소파 장면 실시간 신뢰도 B2(셀 U) 20 시행을 빼서 60 — 2026-12-01 모의 심사 지적
 groups[('Rate-limit oscillation', 'B2')] = rows_where(lambda r: r['run'] == R('c_oscillate'))
 groups[('Radius map, stepwise drop', 'B2')] = rows_where(lambda r: r['run'] == R('radius_maps') and 'step_down' in r['confidence'])
 groups[('Radius map, other maps', 'B2')] = rows_where(lambda r: r['run'] == R('radius_maps') and 'step_down' not in r['confidence'])

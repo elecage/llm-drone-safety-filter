@@ -1,8 +1,11 @@
 # llm-drone-safety-filter
 
-Reference implementation for the paper **"A Confidence-Modulated Safety-Filter
+Reference implementation for the paper **"A Confidence-Modulated Safety Filter
+with a Minimum-Margin Floor for LLM-Interpreted Drone Commands: Conditional
+Guarantees and Simulation Study"** (H.-m. Shim and S. T. Woo), the revised
+version of the manuscript submitted as "A Confidence-Modulated Safety-Filter
 Architecture for LLM-in-the-Loop Drone Control: Safety Analysis and Simulation
-Evaluation"** (H.-m. Shim and S. T. Woo).
+Evaluation".
 
 The system pilots an assistive drone for users with quadriplegia: a large
 language model (LLM) interprets voice intent in a slow semantic layer, while a
@@ -29,6 +32,14 @@ records and the manuscript live in a separate private repository.
 | `r1-main-collection` | Code of the main data collection of the revised manuscript |
 | `r1-supplementary-gate` | Code of the supplementary cells with the revised verification gate (confirmation questions exempt from the confidence floor), intermediate fixed margins, and braking-buffer ratios |
 | `r1-supplementary-truth` | Code of the supplementary cells that record the simulator's ground-truth drone pose and test approach speeds and low false-candidate rates |
+| `r1-supplementary-buffer` | Code of the cell that checks the measured braking buffer (beta = 0.35, r_max = 1.5 m) with the ground-truth pose |
+| `r1-supplementary-integrated-truth` | Code of the ground-truth repetition of the integrated stack |
+| `r1-supplementary-revised-gate` | Code of the second B4 collection with the revised verification gate and its status inputs |
+| `r1-supplementary-measured-buffer` | Code of the cells at the measured buffer: reduced integrated stack, normal relative-direction commands, Tier 0 altitude limit |
+| `r1-supplementary-fixed-margins` | Code of the fixed-margin cell at the measured buffer |
+| `r1-supplementary-fault-channels` | Code of the target-substitution and attribute-false-detection cells at the measured buffer, with the verification gate described in the manuscript |
+| `r1-supplementary-confident-move-ceiling` | Code of the cells with a move after a confident observation and with a ceiling in the floor verification |
+| `r1-supplementary-time-varying-confidence` | Code of the time-varying synthetic-confidence cell in the floor verification |
 
 Each later revision tag adds the changes named in its row to the previous one.
 The branch head adds the analysis scripts and trial-level data (see
@@ -135,9 +146,9 @@ If you use this code, please cite the paper:
 
 ```bibtex
 @article{shim_confidence_modulated,
-  title   = {A Confidence-Modulated Safety-Filter Architecture for
-             LLM-in-the-Loop Drone Control: Safety Analysis and
-             Simulation Evaluation},
+  title   = {A Confidence-Modulated Safety Filter with a Minimum-Margin
+             Floor for LLM-Interpreted Drone Commands: Conditional
+             Guarantees and Simulation Study},
   author  = {Shim, Hyeon-min and Woo, Seong Tak},
   note    = {Code: https://github.com/elecage/llm-drone-safety-filter}
 }

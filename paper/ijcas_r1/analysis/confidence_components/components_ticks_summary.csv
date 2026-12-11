@@ -1,0 +1,4 @@
+backbone,ticks,ticks_referent_visible,share_s2_eq_1,s2_mean,s2_p10,share_s3_structural,s3_median,s3_p10
+gemma-4-e4b,260855,178784,0.9976,0.9992,1.0,1.0,nan,nan
+gpt-4o,261008,141880,0.8372,0.9456,0.6667,0.0,0.9999,0.9331
+llama-3.2-11b-vision,260919,182588,0.8986,0.9662,0.6667,1.0,nan,nan

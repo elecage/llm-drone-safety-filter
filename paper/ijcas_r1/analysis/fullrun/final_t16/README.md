@@ -25,3 +25,7 @@ R="results/runs/ijcas_r1_fullrun12 results/runs/adr0051_s7_t16 results/runs/adr0
 python3 paper/figures/scripts/extract_per_trial.py --runs $R --out-dir /out
 python3 paper/figures/scripts/extract_t14.py --runs $R --out-dir /out
 ```
+
+## 열 이름 주의 (2026-12-01, 모의 재심사 2 회차 F7)
+
+- `per_trial.csv` 의 `min_dist_true` 는 이름과 달리 **참값이 아니다**. PX4 가 추정한 기체 위치와 시뮬레이터가 아는 사용자 위치 사이의 최소 거리다(원고의 "estimated position" 기준 거리 지표). 기체 참값 자세는 본 수집에 기록되지 않았고, 보조 셀 `paper/ijcas_r1/analysis/supp2/` 만 기록했다. 공개 저장소의 데이터 README 에도 같은 설명을 넣는다(교정 전 갱신 때).

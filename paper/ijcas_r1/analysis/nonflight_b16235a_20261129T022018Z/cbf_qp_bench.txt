@@ -1,5 +1,5 @@
-# git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af  git_dirty: true  date_utc: 2026-11-29T02:20:18Z  host: sim-host.local
-host: sim-host.local / arm64 / python 3.9.6
+# git_sha: b16235ac7e334cc7f0e2622a6c74299266dfc0af  git_dirty: true  date_utc: 2026-11-29T02:20:18Z  host: sim-host
+host: sim-host / arm64 / python 3.9.6
 iterations: 100,000 per case (warmup 2,000)
 
 cbf_qp_velocity_modulated (B2 — paper 보고 대상):

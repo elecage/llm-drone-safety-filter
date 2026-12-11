@@ -1,0 +1,174 @@
+{
+ "n_group_trials_csv": 1123,
+ "n_group_trials_with_instants": 1123,
+ "trials_band": 281,
+ "trials_band_unobstructed": 78,
+ "trials_band_unob_H7H8": 65,
+ "fractions": {
+  "all_group": {
+   "band_instants": 254679,
+   "band_with_next": 254433,
+   "inside": 239641,
+   "frac_inside": 0.9418628872827031,
+   "frac_H7": 0.985253485200426,
+   "frac_H8": 0.9527144670699162,
+   "band_trials": 281,
+   "trials_all_band_inside": 228,
+   "eps_band_p50": null
+  },
+  "band_trials_all": {
+   "band_instants": 254679,
+   "band_with_next": 254433,
+   "inside": 239641,
+   "frac_inside": 0.9418628872827031,
+   "frac_H7": 0.985253485200426,
+   "frac_H8": 0.9527144670699162,
+   "band_trials": 281,
+   "trials_all_band_inside": 228,
+   "eps_band_p50": null
+  },
+  "obstructed_band_trials": {
+   "band_instants": 208815,
+   "band_with_next": 208614,
+   "inside": 193928,
+   "frac_inside": 0.9296020401315348,
+   "frac_H7": 0.9820769459384318,
+   "frac_H8": 0.9427746939323344,
+   "band_trials": 203,
+   "trials_all_band_inside": 158,
+   "eps_band_p50": null
+  },
+  "unobstructed_all_trials": {
+   "band_instants": 45864,
+   "band_with_next": 45819,
+   "inside": 45713,
+   "frac_inside": 0.9976865492481285,
+   "frac_H7": 0.9997162749077894,
+   "frac_H8": 0.9979702743403391,
+   "band_trials": 78,
+   "trials_all_band_inside": 70,
+   "eps_band_p50": null
+  },
+  "band_unobstructed_59": {
+   "band_instants": 45864,
+   "band_with_next": 45819,
+   "inside": 45713,
+   "frac_inside": 0.9976865492481285,
+   "frac_H7": 0.9997162749077894,
+   "frac_H8": 0.9979702743403391,
+   "band_trials": 78,
+   "trials_all_band_inside": 70,
+   "eps_band_p50": null
+  },
+  "band_unob_H7H8_48": {
+   "band_instants": 40221,
+   "band_with_next": 40182,
+   "inside": 40182,
+   "frac_inside": 1.0,
+   "frac_H7": 1.0,
+   "frac_H8": 1.0,
+   "band_trials": 65,
+   "trials_all_band_inside": 65,
+   "eps_band_p50": null
+  },
+  "unob_band_trials_failing_H7H8": {
+   "band_instants": 5643,
+   "band_with_next": 5637,
+   "inside": 5531,
+   "frac_inside": 0.9811956714564485,
+   "frac_H7": 0.9976938087635266,
+   "frac_H8": 0.9835018626929217,
+   "band_trials": 13,
+   "trials_all_band_inside": 5,
+   "eps_band_p50": null
+  },
+  "band_unobstructed_59_v0.1": {
+   "band_instants": 45864,
+   "band_with_next": 45819,
+   "inside": 45545,
+   "frac_inside": 0.9940199480564831,
+   "frac_H7": 0.9994980248368581,
+   "frac_H8": 0.9943691481699731,
+   "band_trials": 78,
+   "trials_all_band_inside": 68,
+   "eps_band_p50": null
+  },
+  "band_unob_H7H8_48_v0.1": {
+   "band_instants": 40221,
+   "band_with_next": 40182,
+   "inside": 40182,
+   "frac_inside": 1.0,
+   "frac_H7": 1.0,
+   "frac_H8": 1.0,
+   "band_trials": 65,
+   "trials_all_band_inside": 65,
+   "eps_band_p50": null
+  },
+  "all_group_v0.1": {
+   "band_instants": 254679,
+   "band_with_next": 254433,
+   "inside": 225208,
+   "frac_inside": 0.8851367550592887,
+   "frac_H7": 0.9516297021219732,
+   "frac_H8": 0.9274032849512446,
+   "band_trials": 281,
+   "trials_all_band_inside": 220,
+   "eps_band_p50": null
+  }
+ },
+ "band_points_n": 254433,
+ "band_eps_pct": {
+  "0.5": 0.0678,
+  "0.95": 0.2163,
+  "1.0": 1.08015
+ },
+ "band_ebar_pct": {
+  "0.5": 0.12292,
+  "0.95": 0.37394999999999856,
+  "1.0": 0.9165
+ },
+ "envelope": {
+  "v0.0": {
+   "eps_max_at_ebar0_H7": 0.6363961030678928,
+   "eps_max_at_ebar0_H8": 0.2465217391304348,
+   "eps_max_at_ebar0": 0.2465217391304348,
+   "ebar_max_at_eps0": 0.5,
+   "ebar_max_eps_grid": {
+    "0.0": 0.5,
+    "0.05": 0.4969,
+    "0.1": 0.4877,
+    "0.15": 0.4722,
+    "0.174": 0.3707,
+    "0.19": 0.2889,
+    "0.2": 0.2378,
+    "0.22": 0.1356,
+    "0.246": 0.0001
+   }
+  },
+  "v0.1": {
+   "eps_max_at_ebar0_H7": 0.5692099788303083,
+   "eps_max_at_ebar0_H8": 0.22695652173913045,
+   "eps_max_at_ebar0": 0.22695652173913045,
+   "ebar_max_at_eps0": 0.4,
+   "ebar_max_eps_grid": {
+    "0.0": 0.4,
+    "0.05": 0.3969,
+    "0.1": 0.3877,
+    "0.15": 0.3722,
+    "0.174": 0.2707,
+    "0.19": 0.1889,
+    "0.2": 0.1378,
+    "0.22": 0.0356,
+    "0.246": -0.0999
+   }
+  }
+ },
+ "crossing_eps_star": 0.1544583011586512,
+ "selection_check": {
+  "H7_lhs": 0.3473777777777778,
+  "H7_bound": 0.5,
+  "H8_w_over_gamma": 0.2998333333333333,
+  "H8_bound": 0.315
+ },
+ "gamma_min_H8_at_sel": 3.5697399527186757
+}

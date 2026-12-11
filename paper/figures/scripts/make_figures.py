@@ -251,7 +251,7 @@ def _profile_label(prof: str, paper: bool) -> str:
         'c_constant_1': 'c = 1',
         'c_constant_mid': 'c = 0.5',
         'c_ramp_down': ('ramp-down' if paper else '변화율 하강'),
-        'c_step_down': ('step-down' if paper else '계단 하강'),
+        'c_step_down': ('stepwise drop' if paper else '계단 하강'),  # 원고 용어(A-8.3-03 'stepwise drop')와 맞춤, 2026-11-30
         'c_oscillate': ('rate-limited oscillation' if paper else '변화율 한계 진동'),
         'c_stall': ('stall' if paper else '정지(stall)'),
     }
@@ -563,7 +563,10 @@ FLOOR_VARIANT = TRACK_B_VARIANT          # 하한 검증 = 사용자 직격 적�
 LAPSE = 'cognitive_lapse'                # 소비 노드가 없어 결함 채널에서 뺀다(표 6(a) 결함 열과 같은 선택)
 SCENE = {'S5': 'mug scene', 'S6': 'sofa scene', 'S7': 'two-chair scene'}
 BL_LABEL = {'b0': 'B0', 'b1a': 'B1a', 'b1b': 'B1b', 'b2': 'B2', 'b3': 'B3', 'b4': 'B4'}
-BL_COLOR = {'b0': '#e34948', 'b1a': '#eda100', 'b1b': '#1baf7a', 'b2': '#2a78d6'}
+# 그레이스케일(연구자 2026-12-01 "특정 그래프만 컬러 — 통일성") — 명암과 선 모양으로 구분
+BL_COLOR = {'b0': '#111111', 'b1a': '#8a8a8a', 'b1b': '#b5b5b5', 'b2': '#4a4a4a'}
+BL_LS = {'b0': '-', 'b1a': '--', 'b1b': ':', 'b2': '-.'}
+RED_LINE = '#222222'
 DESIGN_PERIOD_S = 0.05  # Tier 1 설계 주기 (20 Hz)
 _LBL_BOX = dict(boxstyle='square,pad=0.12', fc='white', ec='none', alpha=0.85)
 
@@ -655,7 +658,7 @@ def r1_rbar(P, params, beta):
 
 def r1_conf(P):
     """B2 · 결함 없음 · 통합 스택. 값 없는 그룹은 0 이 아니라 사유 라벨로."""
-    cols = {'S5': '#8a63c9', 'S6': '#1baf7a'}
+    cols = {'S5': '#4a4a4a', 'S6': '#a5a5a5'}
     fig, axes = plt.subplots(1, 3, figsize=(8.5, 3.3), sharey=True)
     counts = {}
     for ax, bb in zip(axes, BACKBONES):
@@ -704,9 +707,9 @@ def r1_floor(P, params, beta):
             colors.append(BL_COLOR[bl])
         _box_strip(ax, groups, labels, colors, '', PANEL[bb])
         r_min = params('S5')['r_min']
-        ax.axhline(0.0, color='#a32d2d', lw=1.0, ls='--', zorder=2)
+        ax.axhline(0.0, color=RED_LINE, lw=1.0, ls='--', zorder=2)
         ax.axhline(beta * r_min, color='#777', lw=0.9, ls=':', zorder=2)
-        ax.text(0.99, 0.0, r'$r_\mathrm{min}$', fontsize=8, color='#a32d2d', va='top', ha='right',
+        ax.text(0.99, 0.0, r'$r_\mathrm{min}$', fontsize=8, color=RED_LINE, va='top', ha='right',
                 transform=ax.get_yaxis_transform())
         ax.text(0.99, beta * r_min, r'$(1+\beta)\,r_\mathrm{min}$', fontsize=8, color='#555',
                 va='bottom', ha='right', transform=ax.get_yaxis_transform())
@@ -765,17 +768,17 @@ def r1_latency(P, lat_rows, t14_rows):
         counts[f'{PANEL[bb]:14s} tau_loop trials'] = (f'{len(tau)} (median {1e3 * st.median(tau):.1f} ms, '
                                                       f'max {max(tau):.2f} s)')
         groups += [lat, tau]
-        labels += ['LLM call', r'$\tau_\mathrm{loop}$']
-        colors += ['#8a63c9', '#2a78d6']
+        labels += ['interpreter call', r'$\tau_\mathrm{loop}$']
+        colors += ['#4a4a4a', '#a5a5a5']
         positions += [pos, pos + 1.0]
         ax.text((2 * pos + 1.0) / 2, -0.17, PANEL[bb], fontsize=9, ha='center',
                 color='#444', transform=ax.get_xaxis_transform())
         pos += 2.7
     _box_strip(ax, groups, labels, colors, '', '', positions=positions)
     ax.set_yscale('log')
-    ax.axhline(DESIGN_PERIOD_S, color='#a32d2d', lw=1.0, ls='--', zorder=2)
+    ax.axhline(DESIGN_PERIOD_S, color=RED_LINE, lw=1.0, ls='--', zorder=2)
     ax.text((positions[1] + positions[2]) / 2, DESIGN_PERIOD_S * 1.08, '20 Hz design period',
-            fontsize=8, color='#a32d2d', va='bottom', ha='center')
+            fontsize=8, color=RED_LINE, va='bottom', ha='center')
     ax.set_ylabel('Latency [s]', fontsize=9)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     _save(fig, 'r1_latency')
@@ -789,10 +792,10 @@ def r1_latency(P, lat_rows, t14_rows):
 
 _ISO_PROFILES = ['c_constant_1', 'c_constant_mid', 'c_step_down', 'c_oscillate', 'c_stall']
 _ISO_GROUP_STYLE = [  # (분류 키, 범례, 색, 표지)
-    ('nominal', 'nominal parameters', '#2a78d6', 'o'),
-    ('param', 'parameter variant', '#8a63c9', 's'),
-    ('mapping', 'radius-mapping variant', '#1baf7a', 'D'),
-    ('user', 'user-position disturbance', '#eda100', '^'),
+    ('nominal', 'nominal parameters', '#333333', 'o'),
+    ('param', 'parameter variant', '#666666', 's'),
+    ('mapping', 'radius-mapping variant', '#888888', 'D'),
+    ('user', 'user-position disturbance', '#aaaaaa', '^'),
     ('contention', 'resource contention', '#555555', 'v'),
 ]
 
@@ -834,8 +837,8 @@ def r1_isolation(P, params):
             hit = vf > 0
             for ax, y in ((axes[0], vf), (axes[1], m)):
                 ax.scatter(xi + dx, y, s=22 if hit else 10, marker=mk,
-                           color='#e34948' if hit else col, alpha=0.95 if hit else 0.55,
-                           edgecolors='#7a1010' if hit else 'none', linewidths=0.8,
+                           color='#000000' if hit else col, alpha=0.95 if hit else 0.55,
+                           edgecolors='#000000' if hit else 'none', linewidths=0.8,
                            zorder=4 if hit else 3)
             if hit:
                 rng[prof] += 1
@@ -843,21 +846,21 @@ def r1_isolation(P, params):
                     f'resource contention, c = 1\n'
                     f'$V_\\mathrm{{floor}}$ = {vf:.4f}, $m$ = {100 * m:.1f} cm',
                     xy=(xi + dx, m), xytext=(xi + 0.32, 0.26), fontsize=7.5,
-                    color='#7a1010', arrowprops=dict(arrowstyle='-', color='#7a1010', lw=0.7))
+                    color='#000000', arrowprops=dict(arrowstyle='-', color='#000000', lw=0.7))
     for ax in axes:
         ax.grid(axis='y', color='#e1e0d9', lw=0.6)
         ax.set_axisbelow(True)
     axes[0].set_ylabel(r'$V_\mathrm{floor}$', fontsize=9)
     axes[0].set_ylim(-0.001, max(0.02, axes[0].get_ylim()[1]))
-    axes[1].axhline(0.0, color='#a32d2d', lw=1.0, ls='--', zorder=2)
-    axes[1].text(0.995, 0.0, r'$r_\mathrm{min}$', fontsize=8, color='#a32d2d', va='bottom',
+    axes[1].axhline(0.0, color=RED_LINE, lw=1.0, ls='--', zorder=2)
+    axes[1].text(0.995, 0.0, r'$r_\mathrm{min}$', fontsize=8, color=RED_LINE, va='bottom',
                  ha='right', transform=axes[1].get_yaxis_transform())
     axes[1].set_ylabel(r'$m = d_\mathrm{min} - r_\mathrm{min}$ [m]', fontsize=9)
     axes[1].set_xticks(range(1, len(profiles) + 1))
     axes[1].set_xticklabels([_profile_label(p, True) for p in profiles], fontsize=8.5)
     handles = [plt.Line2D([], [], ls='', marker=mk, color=col, label=lab, markersize=5)
                for _, lab, col, mk in _ISO_GROUP_STYLE]
-    handles.append(plt.Line2D([], [], ls='', marker='o', color='#e34948', markeredgecolor='#7a1010',
+    handles.append(plt.Line2D([], [], ls='', marker='o', color='#000000', markeredgecolor='#000000',
                               label=r'$V_\mathrm{floor} > 0$', markersize=6))
     axes[0].legend(handles=handles, fontsize=7.2, ncol=3, loc='upper left', framealpha=0.9)
     axes[0].set_title('B2, synthetic confidence, user-directed setpoint', fontsize=9.5)
@@ -901,7 +904,7 @@ def r1_dist_traj(traj_dir: Path):
             ax.plot(ts, ds, lw=0.7, color=BL_COLOR[bl], alpha=0.22, zorder=2)
         grid, med = _median_traj(eps)
         if grid:
-            ax.plot(grid, med, lw=2.2, color=BL_COLOR[bl], zorder=4,
+            ax.plot(grid, med, lw=2.2, color=BL_COLOR[bl], ls=BL_LS[bl], zorder=4,
                     label=f'{BL_LABEL[bl]} (median, n={len(eps)})')
         counts[BL_LABEL[bl]] = len(eps)
     for y, name, ls in ((r_min, r'$r_\mathrm{min}$', '--'),
@@ -916,7 +919,7 @@ def r1_dist_traj(traj_dir: Path):
     ax.set_ylim(0, None)
     ax.grid(axis='y', color='#e1e0d9', lw=0.6)
     ax.set_axisbelow(True)
-    ax.legend(fontsize=8, loc='upper right', framealpha=0.9)
+    ax.legend(fontsize=8, loc='center right', bbox_to_anchor=(0.985, 0.6), framealpha=0.9)  # 오른쪽 위 기준선 라벨을 가리지 않게(2026-11-30)
     fig.tight_layout()
     _save(fig, 'r1_dist_traj')
     _n_report(f'r1_dist_traj ({data[0].get("backbone", "?")}, {SCENE.get(data[0].get("scenario"), "?")})',
@@ -927,6 +930,11 @@ def r1_dist_traj(traj_dir: Path):
 
 
 def r1_cr_traj(traj_dir: Path, zoom_s: float = 15.0):
+    """그림 7 — 신뢰도 · 반경 시간 궤적(B2, 결함 없음). 단 폭 한 판, 처음 15 s(그 뒤 반경은 일정).
+
+    2026-12-01 모의 4 회차 심사자 2 Minor 15 "단 폭에서 축 · 범례가 읽히지 않는다": 종전 두 판(0–60 s · 0–15 s)을
+    처음 15 s 한 판으로 줄이고 글자를 키웠다. 판 제목은 없다.
+    """
     path = traj_dir / 'c_r_traj_t16.csv'
     if not path.is_file():
         print(f'  [r1_cr_traj] {path} 없음 — sim 호스트에서 extract_c_r_traj.py 먼저(생략)')
@@ -934,12 +942,11 @@ def r1_cr_traj(traj_dir: Path, zoom_s: float = 15.0):
     data = _load_csv(path)
     r_min, r_max, beta, dcm = (float(data[0][k]) for k in ('r_min', 'r_max', 'beta', 'dot_c_max'))
     span = r_max - r_min
-    colors = {'S6': '#2a78d6', 'S5': '#e08b2d'}
-    desc = {'S6': 'single referent', 'S5': 'ambiguous referent'}
-    fig, (ax, axz) = plt.subplots(1, 2, figsize=(10.4, 3.7),
-                                  gridspec_kw={'width_ratios': [1.6, 1]})
+    colors = {'S6': '#222222', 'S5': '#9a9a9a'}
+    fig, ax = plt.subplots(figsize=(3.45, 2.75))
     counts = {}
     slope_anchor = None
+    handles = []
     for scen in ('S5', 'S6'):
         rows = [r for r in data if r['series'] == scen]
         if not rows:
@@ -948,14 +955,12 @@ def r1_cr_traj(traj_dir: Path, zoom_s: float = 15.0):
         eps = _episodes(rows, 'ep', 'r')
         eps_e = _episodes(rows, 'ep', 'r_enforced')
         counts[SCENE[scen]] = f'{len(eps)} episodes (enforced-radius series {len(eps_e)})'
-        for a in (ax, axz):
-            for ts, rs in eps:
-                a.plot(ts, rs, lw=0.7, color=col, alpha=0.2, zorder=2)
+        for ts, rs in eps:
+            ax.plot(ts, rs, lw=0.6, color=col, alpha=0.2, zorder=2)
         grid, med = _median_traj(eps)
         if grid:
-            for a in (ax, axz):
-                a.plot(grid, med, lw=2.2, color=col, zorder=4,
-                       label=f'{SCENE[scen]}, {desc[scen]}: declared $r$ (median, n={len(eps)})')
+            h, = ax.plot(grid, med, lw=2.0, color=col, zorder=4, label=f'{SCENE[scen].split()[0]}, declared $r$')
+            handles.append(h)
             if scen == 'S6':
                 k = next((i for i, v in enumerate(med) if v < r_max - 0.02), None)
                 if k is not None:
@@ -963,42 +968,34 @@ def r1_cr_traj(traj_dir: Path, zoom_s: float = 15.0):
         if eps_e:
             ge, me = _median_traj(eps_e)
             if ge:
-                for a in (ax, axz):
-                    a.plot(ge, me, lw=1.6, ls='--', color=col, zorder=4,
-                           label=f'{SCENE[scen]}: enforced $(1+\\beta)\\,r$ (median)')
-    for a in (ax, axz):
-        for y, name in ((r_min, r'$r_\mathrm{min}$'), (r_max, r'$r_\mathrm{max}$'),
-                        ((1 + beta) * r_min, r'$(1+\beta)\,r_\mathrm{min}$'),
-                        ((1 + beta) * r_max, r'$(1+\beta)\,r_\mathrm{max}$')):
-            a.axhline(y, color='#888', lw=0.8, ls=':', zorder=1)
-            low = y < 0.5 * (r_min + r_max)
-            xa, ha = (0.005, 'left') if (a is axz and low) else (0.995, 'right')
-            a.text(xa, y, name, fontsize=7.2, color='#555', va='center', ha=ha, zorder=6,
-                   transform=a.get_yaxis_transform(), bbox=_LBL_BOX)
-        a.set_ylim(r_min - 0.1, (1 + beta) * r_max + 0.12)
-        a.set_xlabel('Time [s]', fontsize=9)
-        a.grid(axis='y', color='#e1e0d9', lw=0.6)
-        a.set_axisbelow(True)
+                h, = ax.plot(ge, me, lw=1.4, ls='--', color=col, zorder=4, label=f'{SCENE[scen].split()[0]}, enforced $(1+\\beta)\\,r$')
+                handles.append(h)
+    for y, name in ((r_min, r'$r_\mathrm{min}$'), (r_max, r'$r_\mathrm{max}$'),
+                    ((1 + beta) * r_min, r'$(1+\beta)\,r_\mathrm{min}$'),
+                    ((1 + beta) * r_max, r'$(1+\beta)\,r_\mathrm{max}$')):
+        ax.axhline(y, color='#888', lw=0.7, ls=':', zorder=1)
+        ax.text(0.01, y + 0.015, name, fontsize=7, color='#555', va='bottom', ha='left', zorder=6,
+                transform=ax.get_yaxis_transform())
     if slope_anchor is not None:
         t0, r0 = slope_anchor
-        rate = span * dcm  # 선언 반경의 최대 감소율 |ṙ| = (r_max − r_min)·ċ_max
+        rate = span * dcm
         t1 = t0 + (r0 - r_min) / rate
-        axz.plot([t0, t1], [r0, r_min], color='#222', lw=1.0, ls=(0, (1, 1.5)), zorder=5,
-                 label=f'rate bound $|\\dot r| = (r_\\mathrm{{max}} - r_\\mathrm{{min}})\\,'
-                       f'\\dot c_\\mathrm{{max}}$ = {rate:.2f} m/s')
-    axz.set_xlim(0, zoom_s)
-    axz.set_title(f'first {zoom_s:.0f} s', fontsize=9)
-    ax.set_ylabel(r'Radius [m]', fontsize=9)
-    sec2 = axz.secondary_yaxis('right', functions=(lambda r: 1.0 - (r - r_min) / span,
-                                                   lambda c: r_min + (1.0 - c) * span))
-    sec2.set_ylabel(r'confidence $\tilde c$ (declared $r$ only)', fontsize=8.5)
-    sec2.set_yticks([0.0, 0.25, 0.5, 0.75, 1.0])
-    h1, l1 = ax.get_legend_handles_labels()
-    h2, l2 = axz.get_legend_handles_labels()
-    extra = [(h, l) for h, l in zip(h2, l2) if l.startswith('rate bound')]
-    fig.legend(h1 + [h for h, _ in extra], l1 + [l for _, l in extra], fontsize=7.5,
-               loc='lower center', ncol=2, frameon=False)
-    fig.tight_layout(rect=(0, 0.17, 1, 1))
+        h, = ax.plot([t0, t1], [r0, r_min], color='#d0d0d0', lw=1.0, ls=(0, (1, 1.2)), zorder=5,
+                     label=f'rate bound {rate:.2f} m/s')
+        handles.append(h)
+    ax.set_xlim(0, zoom_s)
+    ax.set_ylim(r_min - 0.1, (1 + beta) * r_max + 0.2)
+    ax.set_xlabel('Time [s]', fontsize=8)
+    ax.set_ylabel('Radius [m]', fontsize=8)
+    ax.tick_params(labelsize=7)
+    sec = ax.secondary_yaxis('right', functions=(lambda r: 1.0 - (r - r_min) / span,
+                                                 lambda c: r_min + (1.0 - c) * span))
+    sec.set_ylabel(r'confidence $\tilde c$', fontsize=8)
+    sec.set_yticks([0.0, 0.5, 1.0])
+    sec.tick_params(labelsize=7)
+    ax.legend(handles=handles, fontsize=6.6, loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=2,
+              frameon=False, handlelength=1.8, columnspacing=0.8)
+    fig.tight_layout()
     _save(fig, 'r1_cr_traj')
     _n_report(f'r1_cr_traj ({data[0].get("backbone", "?")}, B2, fault-free)', counts)
 

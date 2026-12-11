@@ -194,7 +194,7 @@ def _suffix_value(trial_id: str, marker: str, default: str) -> str:
     """trial_id 접미 값 — 순서 ``__c-`` → ``__m-`` → ``__r-`` → ``__k-`` → ``__g-`` → ``__u-`` → ``__p-`` → ``__l-``(TrialSpec).
 
     ``marker`` 보다 뒤에 오는 접미를 먼저 떼고 ``marker`` 값을 읽는다."""
-    order = ['__c-', '__m-', '__r-', '__k-', '__g-', '__u-', '__p-', '__l-']
+    order = ['__c-', '__m-', '__r-', '__k-', '__g-', '__u-', '__p-', '__l-', '__a-']   # __a- = ADR-0051 D42 신뢰도 추정기 ablation(맨 끝)
     tid = trial_id
     for later in reversed(order[order.index(marker) + 1:]):
         idx = tid.rfind(later)
@@ -228,11 +228,25 @@ def _strip_disturbance(trial_id: str) -> str:
     """``__m-``·``__r-``·``__k-``·``__u-`` 접미 제거 — 좌표·신뢰도 파싱이 영향받지 않게 한다.
 
     접미 순서(TrialSpec.trial_id): ``__c-`` → ``__m-`` → ``__r-`` → ``__k-`` → ``__u-``."""
-    for marker in ('__l-', '__p-', '__u-', '__g-', '__k-', '__r-', '__m-'):
+    for marker in ('__a-', '__l-', '__p-', '__u-', '__g-', '__k-', '__r-', '__m-'):
         idx = trial_id.rfind(marker)
         if idx != -1:
             trial_id = trial_id[:idx]
     return trial_id
+
+
+def manifest_vantage_standoff(run_dir: Path):
+    """run 폴더 manifest* 의 ``vantage_standoff_m: <값>`` (ADR-0051 D43 셀 G 관측 지점 기하). 없으면 None(기본 기하).
+
+    값이 둘 이상이면 ValueError — 한 run 에 두 기하가 섞이면 SR 판정이 틀린다."""
+    vals = set()
+    for m in sorted(Path(run_dir).glob('manifest*')):
+        for line in m.read_text(encoding='utf-8', errors='replace').splitlines():
+            if line.strip().startswith('vantage_standoff_m:'):
+                vals.add(round(float(line.split(':', 1)[1].split('#')[0]), 6))
+    if len(vals) > 1:
+        raise ValueError(f'{run_dir}: manifest 의 vantage_standoff_m 이 여러 값 {sorted(vals)}')
+    return vals.pop() if vals else None
 
 
 def _confidence_of(trial_id: str) -> str:
@@ -383,6 +397,10 @@ def main(argv=None) -> int:
     rows: list[dict] = []
     lat_rows: list[dict] = []
     timing_excluded: list[dict] = []
+    standoffs = {str(r): manifest_vantage_standoff(Path(r)) for r in run_roots}
+    for r, sd in standoffs.items():
+        if sd is not None:
+            print(f'  {Path(r).name}: 관측 vantage standoff {sd} m (manifest, ADR-0051 D43) — SR 기하에 사용')
     for bb in backbones:
         bb_rows: list[dict] = []
         for run_root in run_roots:
@@ -417,7 +435,9 @@ def main(argv=None) -> int:
                 # timing_flags = 제외 사유만. 경합 시행의 전달 지연은 timing_info 로(ADR-0051 D20 · T29 결정 (가)).
                 verdict = exclusion_verdict(full_verdict, tid)
                 try:
-                    rec = compute_record(tid, meta, inputs)
+                    sd = standoffs.get(str(run_root))
+                    rec = (compute_record(tid, meta, inputs) if sd is None
+                           else compute_record(tid, meta, inputs, standoff_m=sd))
                 except TimestampReversalError as e:
                     timing_excluded.append({'run': run, 'backbone': bb, 'trial_id': tid,
                                             'reason': f'{REASON_TIMESTAMP_REVERSAL}: {e}'})

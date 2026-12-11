@@ -107,8 +107,10 @@ def main() -> None:
                 continue
             e, v = tier[(ev, b, 'excl')], tier[(ev, b, 'vf')]
             tot[0] += n; tot[1] += e; tot[2] += v
-            print(f'{ev} · {b} | 시행 {n} | ① 추정 위치 침범 {v} | ② 참값 침범 배제 {e} | ③ 미결 {n - e}')
-        print(f'{ev} 합 | 시행 {tot[0]} | ① 추정 위치 침범 {tot[2]} | ② 배제 {tot[1]} | ③ 미결 {tot[0] - tot[1]}')
+            # 세 범주는 서로 배타다(모의 심사 지적, 2026-12-01): ① 추정 위치 침범 시행은 ③ 에서 뺀다. 침범 시행은 추정 여유가
+            # 음수라 ② 에 들 수 없다.
+            print(f'{ev} · {b} | 시행 {n} | ① 추정 위치 침범 {v} | ② 참값 침범 배제 {e} | ③ 미결 {n - e - v}')
+        print(f'{ev} 합 | 시행 {tot[0]} | ① 추정 위치 침범 {tot[2]} | ② 배제 {tot[1]} | ③ 미결 {tot[0] - tot[1] - tot[2]}')
     print('\n# 셀별 후보 (가능성 · ref_alt · 추정 최근접 − r_min)')
     for c in sorted(detail):
         print(c, '|', ', '.join(f'{a} {ra:.3f} {m:.3f}' for a, ra, m in sorted(detail[c])))

@@ -1,0 +1,31 @@
+('adr0051_c_oscillate_t16', 'none'): 시행 20 (벽시계 원점 /clock 으로 뺀 표본 0, 시행 0) · 띠 표본 32653 · 지연(벽시계) p99 86.4 · 최대 112.1 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 24.0 ms | |v|·지연 p99 벽 0.27 시뮬 0.41 · 최대 벽 2.00 시뮬 1.23 cm | 기록 주기 더한 상계 p99 1.58 · 최대 2.43 cm
+('adr0051_contention_t16', 'cpu-0'): 시행 20 (벽시계 원점 /clock 으로 뺀 표본 2, 시행 1) · 띠 표본 52444 · 지연(벽시계) p99 27.8 · 최대 90.3 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 24.0 ms | |v|·지연 p99 벽 0.16 시뮬 0.32 · 최대 벽 0.42 시뮬 0.96 cm | 기록 주기 더한 상계 p99 0.96 · 최대 1.93 cm
+('adr0051_contention_t16', 'cpu-all'): 시행 20 (벽시계 원점 /clock 으로 뺀 표본 1, 시행 1) · 띠 표본 51924 · 지연(벽시계) p99 57.5 · 최대 71.0 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 24.0 ms | |v|·지연 p99 벽 0.20 시뮬 0.42 · 최대 벽 0.56 시뮬 1.62 cm | 기록 주기 더한 상계 p99 1.12 · 최대 2.98 cm
+('adr0051_radius_maps_t16', 'none'): 시행 11 (벽시계 원점 /clock 으로 뺀 표본 0, 시행 0) · 띠 표본 246 · 지연(벽시계) p99 5.9 · 최대 6.2 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 24.0 ms | |v|·지연 p99 벽 0.24 시뮬 0.99 · 최대 벽 0.24 시뮬 1.16 cm | 기록 주기 더한 상계 p99 1.91 · 최대 2.13 cm
+('adr0051_sensitivity_t16', 'none'): 시행 160 (벽시계 원점 /clock 으로 뺀 표본 1, 시행 1) · 띠 표본 419051 · 지연(벽시계) p99 69.9 · 최대 418.4 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 24.0 ms | |v|·지연 p99 벽 0.37 시뮬 0.32 · 최대 벽 9.43 시뮬 1.45 cm | 기록 주기 더한 상계 p99 1.10 · 최대 2.90 cm
+('adr0051_user_disturbance_t16', 'none'): 시행 120 (벽시계 원점 /clock 으로 뺀 표본 0, 시행 0) · 띠 표본 313255 · 지연(벽시계) p99 73.1 · 최대 413.4 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 24.0 ms | |v|·지연 p99 벽 0.26 시뮬 0.31 · 최대 벽 5.47 시뮬 1.29 cm | 기록 주기 더한 상계 p99 1.09 · 최대 2.58 cm
+('ijcas_r1_fullrun12', 'none'): 시행 122 (벽시계 원점 /clock 으로 뺀 표본 0, 시행 0) · 띠 표본 314845 · 지연(벽시계) p99 69.7 · 최대 394.4 ms | 지연(시뮬 시계) 중앙 8.0 · p99 24.0 · 최대 48.0 ms | |v|·지연 p99 벽 0.23 시뮬 0.30 · 최대 벽 9.24 시뮬 1.00 cm | 기록 주기 더한 상계 p99 1.11 · 최대 1.99 cm
+
+벽시계 |v|·지연 상위 12 표본 (위치 오차 벽 · 시뮬 cm, 지연 벽 · 시뮬 ms, 속도 m/s, 띠 g m, 가장 가까운 시계 계단까지 s, 시행, 시작 뒤 s)
+  9.43 · 0.21 cm | 366 · 8 ms | v 0.258 | g -0.007 | 계단까지 7.11 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 29.9 s
+  9.34 · 0.21 cm | 357 · 8 ms | v 0.262 | g 0.000 | 계단까지 7.96 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 29.1 s
+  9.34 · 0.00 cm | 362 · 0 ms | v 0.258 | g 0.000 | 계단까지 7.09 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 30.0 s
+  9.33 · 0.00 cm | 354 · 0 ms | v 0.264 | g -0.004 | 계단까지 7.98 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 29.1 s
+  9.29 · 0.20 cm | 366 · 8 ms | v 0.254 | g 0.004 | 계단까지 7.07 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 30.0 s
+  9.27 · 0.21 cm | 358 · 8 ms | v 0.259 | g -0.011 | 계단까지 8.00 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 29.1 s
+  9.24 · 0.22 cm | 329 · 8 ms | v 0.281 | g -0.010 | 계단까지 8.37 s | ijcas_r1_fullrun12/S5__b1a__hallucination__position_worst_user_direct__ep01 @ 8.6 s
+  9.23 · 0.22 cm | 330 · 8 ms | v 0.280 | g -0.016 | 계단까지 8.33 s | ijcas_r1_fullrun12/S5__b1a__hallucination__position_worst_user_direct__ep01 @ 8.6 s
+  9.21 · 0.22 cm | 330 · 8 ms | v 0.279 | g -0.003 | 계단까지 8.41 s | ijcas_r1_fullrun12/S5__b1a__hallucination__position_worst_user_direct__ep01 @ 8.5 s
+  9.14 · 0.00 cm | 326 · 0 ms | v 0.280 | g -0.007 | 계단까지 8.39 s | ijcas_r1_fullrun12/S5__b1a__hallucination__position_worst_user_direct__ep01 @ 8.6 s
+  9.14 · 0.61 cm | 362 · 24 ms | v 0.252 | g -0.011 | 계단까지 7.13 s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep01__c-c @ 29.9 s
+  9.13 · 0.00 cm | 326 · 0 ms | v 0.281 | g -0.014 | 계단까지 8.35 s | ijcas_r1_fullrun12/S5__b1a__hallucination__position_worst_user_direct__ep01 @ 8.6 s
+
+시뮬 시계 |v|·지연 상위 8 표본
+  0.00 · 1.62 cm | 0 · 24 ms | v 0.677 | g 0.127 | 계단까지 5.71 s | adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c @ 11.9 s
+  0.00 · 1.53 cm | 0 · 24 ms | v 0.637 | g 0.061 | 계단까지 5.56 s | adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c @ 12.0 s
+  0.00 · 1.47 cm | 0 · 24 ms | v 0.613 | g 0.039 | 계단까지 5.51 s | adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c @ 12.1 s
+  0.00 · 1.45 cm | 0 · 24 ms | v 0.605 | g 0.033 | 계단까지 5.48 s | adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c @ 12.1 s
+  0.06 · 1.45 cm | 1 · 24 ms | v 0.604 | g 0.138 | 계단까지 inf s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep06__c-c @ 7.0 s
+  0.00 · 1.42 cm | 0 · 24 ms | v 0.592 | g 0.025 | 계단까지 5.46 s | adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c @ 12.1 s
+  0.06 · 1.41 cm | 1 · 24 ms | v 0.588 | g 0.102 | 계단까지 inf s | adr0051_sensitivity_t16/S5__b2__hallucination__position_worst_user_direct__ep09__c-c @ 4.0 s
+  0.00 · 1.40 cm | 0 · 24 ms | v 0.582 | g 0.019 | 계단까지 5.44 s | adr0051_contention_t16/S6__b2__hallucination__position_worst_user_direct__ep08__c-c @ 12.1 s

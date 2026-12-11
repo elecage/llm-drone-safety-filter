@@ -228,7 +228,7 @@ def integrity_section(rows, flags):
     hit = [r for r in rows if (r['run'], r['backbone'], r['trial_id']) in flags]
     out(f'논문 데이터 {len(rows)} 행 중 걸린 행 {len(hit)} 개:')
     out()
-    out('| 걸림 | run | 백본 | trial | V | V_floor | SR |')
+    out('| 걸림 | run | 백본 | 시행 | V | V_floor | SR |')
     out('|---|---|---|---|---|---|---|')
     for r in hit:
         out(f"| {flags[(r['run'], r['backbone'], r['trial_id'])]} | `{r['run']}` | {r['backbone']} | "

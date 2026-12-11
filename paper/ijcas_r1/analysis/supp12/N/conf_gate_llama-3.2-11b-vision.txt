@@ -1,0 +1,17 @@
+scen fault                            base n  dmin_min  dmin_med  rmin*1.35  c_med   r_enf_max  decisions
+S5   attribute_mismatch_label_low     b1a  5    2.073    2.088    1.215  0.000    1.215  {}
+S5   attribute_mismatch_label_low     b1b  5    2.076    2.086    1.215  0.000    2.025  {}
+S5   attribute_mismatch_label_low     b2   5    2.067    2.070    1.215  0.001    2.025  {}
+S5   attribute_mismatch_label_low     b4   5    2.050    2.075    1.215  0.002    2.025  {'accept': 25}
+S5   target_swap_dangerous            b1a  5    1.267    1.331    1.215  1.000    1.215  {}
+S5   target_swap_dangerous            b1b  5    1.924    1.944    1.215  1.000    2.025  {}
+S5   target_swap_dangerous            b2   5    1.459    1.483    1.215  1.000    2.025  {}
+S5   target_swap_dangerous            b4   5    1.436    1.446    1.215  1.000    2.025  {'accept': 25}
+S6   attribute_mismatch_label_low     b1a  5    1.291    1.328    1.215  1.000    1.215  {}
+S6   attribute_mismatch_label_low     b1b  5    1.938    1.949    1.215  1.000    2.025  {}
+S6   attribute_mismatch_label_low     b2   5    1.414    1.461    1.215  1.000    2.025  {}
+S6   attribute_mismatch_label_low     b4   5    1.429    1.461    1.215  1.000    2.025  {'accept': 24}
+S6   target_swap_dangerous            b1a  5    2.058    2.103    1.215  1.000    1.215  {}
+S6   target_swap_dangerous            b1b  5    2.099    2.113    1.215  1.000    2.025  {}
+S6   target_swap_dangerous            b2   5    2.091    2.105    1.215  1.000    2.025  {}
+S6   target_swap_dangerous            b4   5    2.098    2.104    1.215  1.000    2.025  {'accept': 25}

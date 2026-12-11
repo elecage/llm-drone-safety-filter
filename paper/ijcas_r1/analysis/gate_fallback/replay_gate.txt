@@ -1,0 +1,5 @@
+old 코드: <scratch>/gate_42a/safety/tier2_gate/tier2_gate
+new 코드: ~/LLM_Drone/safety/tier2_gate/tier2_gate
+시행 415 · 결정 2009
+검증 — 태그 16 코드 재생이 기록과 다른 결정: 0
+수정 게이트에서 결정이 바뀌는 셀:

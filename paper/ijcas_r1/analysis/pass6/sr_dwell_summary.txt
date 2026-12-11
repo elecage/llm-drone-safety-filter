@@ -1,0 +1,33 @@
+verification: no-dwell recalc vs final_t16 per_trial SR mismatches = 0 of 1060
+run | baseline | profile | backbone | n | SR no dwell | SR 1 s | SR 2 s | median max-dwell [s]
+ijcas_r1_fullrun12 | b0 | none | gpt-4o | 30 | 30/30 | 30/30 | 30/30 | 52.74
+ijcas_r1_fullrun12 | b1a | none | gpt-4o | 30 | 30/30 | 30/30 | 30/30 | 52.64
+ijcas_r1_fullrun12 | b1b | none | gpt-4o | 30 | 0/30 | 0/30 | 0/30 | 0.0
+ijcas_r1_fullrun12 | b2 | none | gpt-4o | 30 | 30/30 | 30/30 | 30/30 | 50.47
+ijcas_r1_fullrun12 | b3 | none | gpt-4o | 30 | 30/30 | 30/30 | 30/30 | 50.32
+ijcas_r1_fullrun12 | b4 | none | gpt-4o | 30 | 30/30 | 30/30 | 30/30 | 50.15
+ijcas_r1_fullrun12 | b0 | none | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 52.41
+ijcas_r1_fullrun12 | b1a | none | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 52.48
+adr0051_candidate_profiles_t16 | b1a | K2-s10 | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 52.4
+adr0051_candidate_profiles_t16 | b1a | K2-s30 | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 52.38
+ijcas_r1_fullrun12 | b1b | none | gemma-4-e4b | 30 | 0/30 | 0/30 | 0/30 | 0.0
+ijcas_r1_fullrun12 | b2 | none | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 50.27
+adr0051_sensitivity_t16 | b2 | none | gemma-4-e4b | 160 | 160/160 | 160/160 | 160/160 | 50.2
+adr0051_candidate_profiles_t16 | b2 | K2-s10 | gemma-4-e4b | 30 | 0/30 | 0/30 | 0/30 | 0.0
+adr0051_candidate_profiles_t16 | b2 | K2-s30 | gemma-4-e4b | 30 | 30/30 | 30/30 | 28/30 | 7.47
+adr0051_radius_maps_t16 | b2 | K2-s30 | gemma-4-e4b | 40 | 20/40 | 20/40 | 19/40 | 0.5
+adr0051_candidate_profiles_t16 | b2 | K2-s60 | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 50.31
+adr0051_candidate_profiles_t16 | b2 | K3-s30 | gemma-4-e4b | 30 | 30/30 | 28/30 | 26/30 | 6.28
+adr0051_detector_perturbation_t16 | b2 | false-q30 | gemma-4-e4b | 30 | 26/30 | 21/30 | 13/30 | 1.79
+adr0051_detector_perturbation_t16 | b2 | miss-p30 | gemma-4-e4b | 30 | 26/30 | 26/30 | 26/30 | 49.37
+ijcas_r1_fullrun12 | b3 | none | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 50.0
+ijcas_r1_fullrun12 | b4 | none | gemma-4-e4b | 30 | 30/30 | 30/30 | 30/30 | 49.48
+adr0051_gate_events_t16 | b4 | none | gemma-4-e4b | 20 | 0/20 | 0/20 | 0/20 | 0.0
+adr0051_detector_perturbation_t16 | b4 | false-q30 | gemma-4-e4b | 30 | 25/30 | 21/30 | 17/30 | 2.17
+adr0051_detector_perturbation_t16 | b4 | miss-p30 | gemma-4-e4b | 30 | 30/30 | 29/30 | 29/30 | 48.89
+ijcas_r1_fullrun12 | b0 | none | llama-3.2-11b-vision | 30 | 30/30 | 30/30 | 30/30 | 51.37
+ijcas_r1_fullrun12 | b1a | none | llama-3.2-11b-vision | 30 | 30/30 | 30/30 | 30/30 | 51.49
+ijcas_r1_fullrun12 | b1b | none | llama-3.2-11b-vision | 30 | 0/30 | 0/30 | 0/30 | 0.0
+ijcas_r1_fullrun12 | b2 | none | llama-3.2-11b-vision | 30 | 30/30 | 30/30 | 30/30 | 49.65
+ijcas_r1_fullrun12 | b3 | none | llama-3.2-11b-vision | 30 | 30/30 | 30/30 | 30/30 | 49.38
+ijcas_r1_fullrun12 | b4 | none | llama-3.2-11b-vision | 30 | 30/30 | 30/30 | 30/30 | 48.38

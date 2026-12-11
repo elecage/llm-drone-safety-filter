@@ -1,6 +1,6 @@
-# git_sha: b16235a (tag ijcas-r1-fullrun-16, 미커밋 변경 없음)  host: sim-host.local (sim 호스트)  date: 2026-11-29
+# git_sha: b16235a (tag ijcas-r1-fullrun-16, 미커밋 변경 없음)  host: sim-host (sim 호스트)  date: 2026-11-29
 # 실행: .venv/bin/python scripts/bench_cbf_qp.py — 측정 중 수집 뒤 남은 영속 시뮬레이션 셸이 돌고 있었다(부하 평균 약 5.5). worst 값은 그 영향을 받는다.
-host: sim-host.local / arm64 / python 3.9.6
+host: sim-host / arm64 / python 3.9.6
 iterations: 100,000 per case (warmup 2,000)
 
 cbf_qp_velocity_modulated (B2 — paper 보고 대상):

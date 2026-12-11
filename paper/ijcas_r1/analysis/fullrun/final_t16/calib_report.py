@@ -9,6 +9,7 @@ k: 머그컵 장면 3 · 소파 장면 1 · 두 의자 장면 2 · 후보 분포
 신뢰도 c = per_trial.csv 의 c_grounded(지시 대상 결정 구간의 c̃ 평균, B2–B4 만 기록). 결정 구간이 없는 시행(확인 질문만 등)은
 뺀 수를 보고한다. 검출기 교란 셀은 허위 후보가 프레임마다 바뀌어 k 가 정해지지 않으므로 따로 센다.
 실행: python3 calib_report.py > calib_report.txt   (입력: 이 폴더의 calib_trials.csv · per_trial.csv)
+범위 축소(ADR-0051 D54, 2026-12-06): 두 의자 장면을 뺀 판 = CALIB_EXCLUDE=adr0051_s7_t16 python3 calib_report.py > calib_report_d54.txt
 """
 import csv
 import math
@@ -74,7 +75,8 @@ def spearman(x, y):
 def main():
     with open(os.path.join(HERE, 'per_trial.csv')) as f:
         P = {(r['run'], r['backbone'], r['trial_id']): r for r in csv.DictReader(l for l in f if not l.startswith('#'))}
-    C = list(csv.DictReader(open(os.path.join(HERE, 'calib_trials.csv'))))
+    EXCL = set(filter(None, os.environ.get('CALIB_EXCLUDE', '').split(',')))
+    C = [c for c in csv.DictReader(open(os.path.join(HERE, 'calib_trials.csv'))) if c['run'] not in EXCL]
     rows, skipped = [], Counter()
     for c in C:
         key = (c['run'], c['backbone'], c['trial_id'])

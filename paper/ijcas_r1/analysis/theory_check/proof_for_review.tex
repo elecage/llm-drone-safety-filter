@@ -1,0 +1,246 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{kotex}
+\setmainhangulfont{Nanum Myeongjo}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=1.4em}
+\linespread{1.18}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{정리}
+\newtheorem{proposition}[theorem]{명제}
+\newtheorem{lemma}[theorem]{보조정리}
+\newtheorem{corollary}[theorem]{따름정리}
+\theoremstyle{definition}
+\newtheorem{assumption}{가정}
+\newtheorem{remark}{참고}
+\renewcommand{\proofname}{증명}
+\newcommand{\umax}{u_{\max}}
+\newcommand{\rmin}{r_{\min}}
+\newcommand{\rmax}{r_{\max}}
+\newcommand{\cdmax}{\dot c_{\max}}
+\newcommand{\vd}{\bar v_{\mathrm{drone}}}
+\newcommand{\vu}{\bar v_{\mathrm{user}}}
+\newcommand{\nrm}[1]{\lVert #1 \rVert}
+
+\title{수정본 이론 결과 — 증명 정리\\[2pt]\large IJCAS R1 (JCAS-D-26-01327) · 연구자 증명 검토(T16)용}
+\author{}
+\date{2026-11-29 · 원천: \texttt{paper/ijcas\_r1/theory\_corollary\_draft.md} 4B 절(검증 보정 반영)}
+
+\begin{document}
+\maketitle
+
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+\textbf{지위.} \textbf{연구자 확정(2026-11-29, T16).} 검증: 독립 검토 두 건, 수치 반례 탐색, 코드 · 데이터 대조(\texttt{verification\_2026-11-29.md}). 결과는 모두 각자의 가정 아래 조건부이며, 구현된 필터에 대한 보장은 따름정리 \ref{cor:R3} 다. 각 절 끝의 \textbf{확인 지점}은 원고 서술 선택으로 남는다. 원고 반영 위치: 명제 \ref{prop:feas}–\ref{prop:affine} = 수정 기록부 E-5.5-01 · A-5.5-02(본문), 보조정리 \ref{lem:D} · 따름정리 \ref{cor:R3} = A-5.5-04(본문 진술 + ESM 증명), 따름정리 \ref{cor:R2} = 본문에서 조건 문장 하나만.}}
+
+\section{기존 결과와 확장의 구분}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.27\linewidth}X@{}}
+\toprule
+구분 & 내용 \\
+\midrule
+기존(차용 · 인용) & CBF-QP 안전 필터와 전방불변성(Ames 등 2017 [1]), 시변 집합의 전방불변성(Wiltz · Dimarogonas [4]), 측정 강건 CBF(Cosner 등 [6]), 표본화 CBF 의 한 단계 부등식 구조(Breeden · Garg · Panagou [3], 시불변 장벽 · 외란 없음) \\
+투고본(변경 없음) & 정리 1(명제 1): 신뢰도 의존 안전 집합 $\subseteq$ 최소 마진 안전 집합 — $r(c) \ge \rmin$ 에서 나오는 대수적 포함, 동역학과 무관 \\
+이번 확장(제안) & (i) 일반 단조 사상과 제동 버퍼에서의 실행가능 조건과 affine 최적성(명제 \ref{prop:feas}–\ref{prop:affine}), (ii) 반경 기울기 보정이 시변 제약을 정적 최소 마진 제약으로 바꿈(보조정리 \ref{lem:D}), (iii) 추종 오차 · 사용자 운동 · 상대 위치 오차를 함께 덮는 이산시간 최소 마진 보장(따름정리 \ref{cor:R3}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{기호}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+기호 & 정의 \\
+\midrule
+$p,\ p_{\mathrm{user}}$ & 드론 · 사용자 실제 위치 [m] \\
+$q = p - p_{\mathrm{user}},\ d = \nrm{q}$ & 실제 상대 위치와 사용자 거리 \\
+$v = \dot p$ & 드론 실제 속도 [m/s] \\
+$c \in [0,1]$ & 변화율 제한을 거친 의도 해석 신뢰도 \\
+$r(c)$ & 신뢰도-변조 안전 마진(선언 반경). $r(0)=\rmax$, $r(1)=\rmin$, 단조 비증가, 립시츠 \\
+$L_r = \operatorname*{ess\,sup}_c \lvert r'(c) \rvert$ & $r$ 의 립시츠 상수. affine 이면 $\rmax - \rmin$ \\
+$\beta > 0$ & 반경 비례 제동 버퍼 비율(공칭 $1/6$). 필터는 집행 반경 $(1+\beta) r$ 을 쓴다 \\
+$\gamma > 0$ & 선형 클래스 함수 $\alpha(h) = \gamma h$ 의 이득 [1/s] \\
+$\umax$ & 입력(명령 속도) 크기 상한 [m/s] \\
+$h = d - (1+\beta) r(c)$ & 집행 경계 장벽 \\
+$g = d - (1+\beta) \rmin$ & 버퍼를 더한 최소 마진 장벽 \\
+$t_k,\ T_k = t_{k+1} - t_k$ & 필터 계산 시각과 간격(공칭 명령 도착 때 계산 — 가변) \\
+$u_k$ & 시각 $t_k$ 의 필터 출력. $[t_k, t_{k+1})$ 동안 유지(영차 유지) \\
+$\hat q_k$ & 필터가 쓰는 상대 위치. $\hat n_k = \hat q_k / \nrm{\hat q_k}$, $n_k = q(t_k)/d(t_k)$ \\
+$r_k,\ \dot r_k$ & 필터가 쓰는 선언 반경과 보정된 반경 기울기 \\
+$\bar e,\ \vu,\ \vd,\ \varepsilon$ & 추종 오차 · 사용자 속도 · 드론 속도 · 상대 위치 오차의 상한 \\
+$h_0 > 0$ & 경계 근처 띠 폭($g \le h_0$ 이 띠) \\
+$w = \bar e + \vu + 2\varepsilon\umax/\rmin + \gamma\varepsilon$ & 외란 합 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{명제: 실행가능 조건과 affine 최적성}
+
+\begin{proposition}[버퍼를 넣은 실행가능 조건 — 투고본 정리 2 의 조건 대체]\label{prop:feas}
+투고본 정리 2 의 가정(단일 적분기 $\dot p = u$, $\nrm{u} \le \umax$, 준정적 사용자, 절대연속 $c$ 와 $\lvert \dot c \rvert \le \cdmax$ a.e., 시변 CBF 정칙성)과 집행 장벽 $h = d - (1+\beta) r(c)$ 아래, 다음이 성립하면 안전 집합의 경계에서 QP 가 실행가능하다.
+\begin{equation}\label{eq:feas}
+(1+\beta)\, L_r\, \cdmax \le \umax .
+\end{equation}
+\end{proposition}
+\begin{proof}
+$d > 0$ 에서 $\dot h = \hat n^\top u - (1+\beta) r'(c)\dot c$ 이다. $r$ 이 $C^1$ 이 아니면 거의 모든 $t$ 에서 성립하는 연쇄 법칙(Serrin–Varberg)으로 읽는다. CBF 조건 $\dot h \ge -\gamma h$ 는 $\hat n^\top u \ge -\gamma h + (1+\beta) r'(c)\dot c$ 이다. 경계 $h = 0$ 에서 우변은 $r' \le 0$, $\dot c = -\cdmax$ 일 때 최대 $(1+\beta) L_r \cdmax$ 이고, $\sup_{\nrm{u} \le \umax} \hat n^\top u = \umax$ 이므로 \eqref{eq:feas} 아래 제약을 만족하는 $u$ 가 있다. 안쪽($h > 0$)은 $-\gamma h$ 가 요구를 완화한다. 나머지는 투고본 정리 2 와 같다.
+\end{proof}
+
+\begin{proposition}[affine 최적성]\label{prop:affine}
+$r(0) = \rmax$, $r(1) = \rmin$ 인 단조 비증가 립시츠 사상에 대해 $L_r \ge \rmax - \rmin$ 이고, 등호는 $r$ 이 affine 일 때만 성립한다. 따라서 끝점 · 버퍼 · 입력 상한이 같으면 affine 사상이 \eqref{eq:feas} 아래 허용 신뢰도 변화율 $\cdmax = \umax/((1+\beta)L_r)$ 을 최대로 한다.
+\end{proposition}
+\begin{proof}
+립시츠 함수는 절대연속이므로 $\rmax - \rmin = \int_0^1 (-r'(c))\,dc$. $-r' \le L_r$ a.e. 이므로 $\rmax - \rmin \le L_r$. 등호이면 $\int_0^1 (L_r - (-r'))\,dc = 0$ 이고 피적분 함수가 a.e. 음이 아니므로 $-r' = L_r$ a.e., 곧 $r$ 은 affine 이다.
+\end{proof}
+
+\begin{remark}
+하계 $L_r \ge \rmax - \rmin$ 자체는 단조성 없이 절대연속과 끝점만으로 나온다. 최적성은 허용 변화율 기준일 뿐이며, 효율 우열은 사상 비교 실험이 답한다. 사상의 모양은 아래 최소 마진 보장(따름정리 \ref{cor:R3})에 나타나지 않는다.
+\end{remark}
+
+\paragraph{확인 지점.} (a) 조건 \eqref{eq:feas} 는 방문하는 $c$ 범위에서 사실상 필요조건이기도 하다 — ``충분조건'' 표기로 둘지. (b) 현행 $\cdmax$ 는 \eqref{eq:feas} 를 등호로 둔 값(0.476 /s)이다.
+
+\section{보조정리: 반경 기울기 보정}
+
+\begin{lemma}[보정 D′]\label{lem:D}
+필터가 선언 반경 기울기를 $\dot r_k \ge -\kappa (r_k - \rmin)$, $0 < \kappa \le \gamma$ 로 제한하고 반경과 기울기에 같은 배율 $(1+\beta)$ 를 곱해 집행하며 $r_k \ge \rmin$ 이면, 모든 실수 $x$ 에 대해
+\[
+-\gamma\bigl(x - (1+\beta) r_k\bigr) + (1+\beta)\dot r_k \;\ge\; -\gamma\bigl(x - (1+\beta)\rmin\bigr).
+\]
+\end{lemma}
+\begin{proof}
+두 변의 차는 $(1+\beta)\bigl(\gamma (r_k - \rmin) + \dot r_k\bigr)$ 이다. $\dot r_k \ge 0$ 이면 두 항이 모두 음이 아니다. $\dot r_k < 0$ 이면 $\dot r_k \ge -\kappa(r_k - \rmin) \ge -\gamma(r_k - \rmin)$ 이다($r_k - \rmin \ge 0$, $\kappa \le \gamma$).
+\end{proof}
+
+\begin{remark}[$r_k \ge \rmin$ 의 유지]
+$r_k < \rmin$ 이면 둘째 부등식이 $\kappa < \gamma$ 에서 깨지므로 이 가정은 필요하다. 반경이 보정 기울기로 갱신되면 $r_{k+1} - \rmin \ge (1 - \kappa T_k)(r_k - \rmin) \ge 0$ 이다($\kappa T_k \le \gamma T_k \le 1$). 구현은 신뢰도를 단위 구간으로 제한해 $r(c) \ge \rmin$ 도 직접 지키고, $\kappa = \min(\gamma, 1/(a T_c))$ 로 둔다($a$ = 만료 배수, $T_c$ = 신뢰도 발행 주기).
+\end{remark}
+
+\paragraph{귀결.} $x = \nrm{\hat q_k}$ 를 넣으면, 시변 제약 $\hat n_k^\top u \ge \rho_k := -\gamma(\nrm{\hat q_k} - (1+\beta) r_k) + (1+\beta)\dot r_k$ 를 만족하는 명령은 정적 최소 마진 제약 $\hat n_k^\top u \ge -\gamma \hat g_k$, $\hat g_k := \nrm{\hat q_k} - (1+\beta)\rmin$ 도 만족한다. 신뢰도가 어떤 계단 모양으로 바뀌든, 반경 기울기 추정이 얼마나 어긋나든 같다.
+
+\section{따름정리: 이산시간 강건 최소 마진 (원고 핵심)}
+
+\begin{assumption}[따름정리 \ref{cor:R3} 의 가정]\label{as:R3}\leavevmode
+\begin{enumerate}[label=(H\arabic*)]
+\item \textbf{상대 위치 오차}: 모든 계산 시각에서 $\nrm{\hat q_k - q(t_k)} \le \varepsilon < \rmin$. $\varepsilon$ 은 사용자 위치 측정 오차, 드론 상태 추정 오차, 상태 입력 지연 $\tau$ 동안의 이동 $\vd \tau$ 를 더한 값이다.
+\item \textbf{사용자 속도}: $\nrm{\dot p_{\mathrm{user}}(t)} \le \vu$.
+\item \textbf{드론 속도}: $\nrm{v(t)} \le \vd$. \emph{(종전 가정 목록에 빠져 있었다.)}
+\item \textbf{추종 오차(띠 안 주기)}: $g(t_k) \le h_0$ 인 주기의 $[t_k, t_{k+1}]$ 전체에서 $\nrm{v(t) - u_k} \le \bar e$.
+\item \textbf{간격(실현된 간격에 대한 조건)}: $g(t_k) \le h_0$ 인 주기에서 $\gamma T_k \le 1$, 그 밖의 주기에서 $g(t_k) \ge T_k(\vd + \vu)$. \emph{충분조건}: 모든 간격이 $T_k \le T_{\max}$ 이고 $\gamma T_{\max} \le 1$, $h_0 \ge T_{\max}(\vd + \vu)$.
+\item \textbf{필터 해법}: $\rho_k \le \umax$ 이면 $u_k$ 는 $\{\hat n_k^\top u \ge \rho_k\} \cap \{\nrm{u} \le \umax\}$ 위로 공칭 입력을 정확히 사영한 값, $\rho_k > \umax$ 이면 $u_k = \umax \hat n_k$(최대 후퇴). 보정 D′ 가 걸려 있고 $r_k \ge \rmin$.
+\item \textbf{후퇴 여유 (C)}: $\bar e + \vu + 2\varepsilon\umax/\rmin \le \umax$.
+\item \textbf{버퍼}: $\beta\rmin \ge w/\gamma$.
+\item \textbf{초기 조건}: $t_0$ 은 계산 시각이고 $g(t_0) \ge 0$. 측정이 유효하고 출력이 매 주기 기체에 전달된다.
+\end{enumerate}
+\end{assumption}
+
+\begin{corollary}[이산시간 강건 최소 마진]\label{cor:R3}
+가정 \ref{as:R3} 아래, 필터 갱신 사이의 순간을 포함한 모든 $t \ge t_0$ 에서
+\[
+d(t) \;\ge\; (1+\beta)\rmin - \frac{w}{\gamma} \;\ge\; \rmin .
+\]
+\end{corollary}
+
+\paragraph{보조 사실.}
+\begin{itemize}
+\item[(L1)] \emph{방향 오차.} $a, b \neq 0$ 이면 $\nrm{a/\nrm a - b/\nrm b} \le 2\nrm{a-b}/\nrm a$. \\
+\emph{증명}: $a/\nrm a - b/\nrm b = (a-b)/\nrm a + b\,(1/\nrm a - 1/\nrm b)$ 이고 둘째 항의 크기는 $\lvert \nrm b - \nrm a \rvert/\nrm a \le \nrm{a-b}/\nrm a$. 따라서 $d_k \ge \rmin$ 이면 $\nrm{n_k - \hat n_k} \le 2\varepsilon/\rmin$. (수치 검사에서 최대 비율 1.79 — 상수 2 는 유효하나 최적은 아니다.)
+\item[(L2)] \emph{볼록성(접선 부등식).} 임의의 $q'$ 에 대해 $\nrm{q'} \ge n_k^\top q' = d_k + n_k^\top (q' - q_k)$ (코시–슈바르츠, $n_k^\top q_k = d_k$). 이 단계는 [3] 의 정리가 아니라 볼록 함수의 1차 부등식이다.
+\item[(L3)] \emph{측정 장벽.} $\hat g_k \le g(t_k) + \varepsilon$ ($\nrm{\hat q_k} \le d_k + \varepsilon$).
+\end{itemize}
+
+\begin{proof}[따름정리 \ref{cor:R3} 의 증명]
+귀납 명제 $P(k)$: $g(t_k) \ge -w/\gamma$. $P(0)$ 은 (H9) 에서 나온다. $P(k)$ 를 가정하고, $[t_k, t_{k+1}]$ 의 모든 $t$ 에서 $g(t) \ge -w/\gamma$ 임을 보인다(그러면 $P(k+1)$ 도 성립). 줄여서 $g_k = g(t_k)$, $d_k = d(t_k)$, $s \in [0, T_k]$.
+
+\emph{준비.} $P(k)$ 와 (H8) 로 $d_k \ge (1+\beta)\rmin - w/\gamma \ge \rmin > 0$. (H1) 로 $\nrm{\hat q_k} \ge \rmin - \varepsilon > 0$ 이라 $n_k$, $\hat n_k$ 가 정의된다.
+
+\emph{경우 1 — 띠 밖 ($g_k > h_0$).} (H2) · (H3) 로 $\lvert \dot d \rvert \le \vd + \vu$ 이므로 $g(t_k + s) \ge g_k - T_k(\vd + \vu) \ge 0 \ge -w/\gamma$ ((H5)).
+
+\emph{경우 2 — 띠 안, 실행가능 ($g_k \le h_0$, $\rho_k \le \umax$).} (H6) 과 보조정리 \ref{lem:D} 의 귀결, (L3) 로
+\[
+\hat n_k^\top u_k \ge \rho_k \ge -\gamma \hat g_k \ge -\gamma g_k - \gamma\varepsilon .
+\]
+(L1) 과 $\nrm{u_k} \le \umax$ 로 $n_k^\top u_k = \hat n_k^\top u_k + (n_k - \hat n_k)^\top u_k \ge -\gamma g_k - \gamma\varepsilon - 2\varepsilon\umax/\rmin$. 한편 $q(t_k + s) - q_k = s u_k + \int_0^s (v - u_k)\,d\tau - \int_0^s \dot p_{\mathrm{user}}\,d\tau$ 이고 (H4) · (H2) 로 $n_k^\top$ 을 곱한 뒤 두 적분은 $-s(\bar e + \vu)$ 이상이다. (L2) 에 넣으면
+\[
+g(t_k + s) \;\ge\; g_k + s\, n_k^\top u_k - s(\bar e + \vu) \;\ge\; (1 - \gamma s)\, g_k - s w .
+\]
+(H5) 로 $1 - \gamma s \ge 0$ 이므로 $g_k$ 의 부호와 무관하게 $(1-\gamma s) g_k \ge -(1-\gamma s) w/\gamma$, 따라서 $g(t_k + s) \ge -w/\gamma$.
+
+\emph{경우 3 — 띠 안, 실행 불가능 ($g_k \le h_0$, $\rho_k > \umax$).} $u_k = \umax \hat n_k$ 이고 $n_k^\top \hat n_k = 1 - \nrm{n_k - \hat n_k}^2/2 \ge 1 - \nrm{n_k - \hat n_k}$ 이므로 $n_k^\top u_k \ge \umax - 2\varepsilon\umax/\rmin$. (L2) 와 (H7) 로
+\[
+g(t_k + s) \ge g_k + s\bigl(\umax - 2\varepsilon\umax/\rmin - \bar e - \vu\bigr) \ge g_k \ge -w/\gamma .
+\]
+
+세 경우 모두 주기 안의 모든 순간에 $g \ge -w/\gamma$ 이고 $P(k+1)$ 이 성립한다. 귀납으로 모든 $t \ge t_0$ 에서 $g(t) \ge -w/\gamma$, 곧 $d(t) \ge (1+\beta)\rmin - w/\gamma$ 이며 (H8) 로 이는 $\rmin$ 이상이다.
+\end{proof}
+
+\begin{remark}[조건에 나타나지 않는 것]
+결론과 조건에 사상 $r(c)$ 의 모양, 변화율 상한 $\cdmax$, 신뢰도 발행 주기가 나타나지 않는다. 보조정리 \ref{lem:D} 가 시변 제약을 정적 최소 마진 제약으로 바꾸고, 실행 불가능한 주기는 최대 후퇴로 처리하기 때문이다. 따라서 최소 마진 보장은 \emph{의도해석기}가 내는 신뢰도 신호의 성질과 무관하다(투고본 정리 1 의 단방향성을 구현 수준 제약으로 옮긴 것). 단, $\bar e$ 는 \emph{의도해석기}가 만드는 명령 운동에 달려 있어 미리 주어지지 않으며, (H4) 는 실현된 궤적에 대한 가정이다.
+\end{remark}
+
+\begin{remark}[수치 점검 — 증명이 아님]
+가정 \ref{as:R3} 를 그대로 모델로 삼아(영차 유지 · 가변 간격 · 정확한 사영과 최대 후퇴 · 보정 D′ · 반경을 줄이는 쪽으로 몰아가는 신뢰도 · 사용자 쪽 추종 오차 · 다가오는 사용자 · 거리를 늘리고 방향을 트는 측정 오차) 18 가지 조합을 적분했다. 조건 안에서 $\min_t (g + w/\gamma)$ 는 $-2.2 \times 10^{-16}$(부동소수 오차)로 상한에 정확히 닿았다 — 상한이 느슨하지 않다. 조건을 깨면 결론이 깨졌다((C) 위반 $-0.91$ m, $\gamma T > 1$ $-0.067$ m). \texttt{r3\_counterexample\_search.py}.
+\end{remark}
+
+\paragraph{확인 지점.}
+\begin{enumerate}[label=(\alph*)]
+\item (H5) 를 원고에 ``실현된 간격'' 형태로 둘지, 충분조건($T_{\max}$, $h_0$) 형태로 둘지. 실측 $T_{\max}$(띠 밖 포함, 기록 시각)는 0.38 s 까지라 충분조건 형태는 $h_0 \approx 0.15$ m 에서 성립하지 않을 수 있다 — 실현 간격 형태가 실측과 맞는다.
+\item (H1) 의 $\varepsilon$: 잡음을 넣지 않은 셀에서 0 으로 근사했다. 띠 안 상태 지연 몫은 벽시계로 99 백분위 0.4 cm 이하, 최대 9.4 cm 로 미확정이다. 시뮬레이션 시계(\texttt{/clock})는 위치 스트림의 시각을 다시 낸 것이라 독립 기준이 아니다(\texttt{lag\_sim\_clock} 분석 철회). 보조 셀 T-B 가 참값 자세로 다시 잰다. 드론 상태 추정 오차(SITL EKF2)는 측정하지 않았다.
+\item 인용 [3]: 2026-10-22 결정(검토 질문 3)은 ``[3] 의 정리를 우리 장벽에 적용한 결과'' 라고 썼으나, 볼록성 단계는 [3] 의 정리가 아니다. 원고는 ``한 단계 부등식 구조의 출처'' 로 좁혔다.
+\item (H9) 초기 조건: 출발 점검이 집행 최대 반경 $(1+\beta)\rmax$ 밖 출발을 요구하므로 $g(t_0) \ge 0$ 이 성립한다(필터 활성 전환 시점의 확인은 시행 기록으로 가능).
+\item 추종 오차를 명령과 독립인 외란으로 다루므로, 이론적 최악 $\bar e = 2\umax$(명령 방향 반전)에서는 조건이 공허하다. 고차 CBF 가 덜 보수적인 경로다(원고 한계).
+\end{enumerate}
+
+\section{따름정리: 연속시간, 집행 경계 (적용 범위 제한)}
+
+\begin{corollary}[연속시간 R2′]\label{cor:R2}
+연속시간 모델(입력이 매 순간 적용, 필터 제약의 반경 기울기가 실제 $r'(c)\dot c$ 와 같음)에서 다음을 가정한다: $t \ge 0$ 의 $h \le 0$ 구간에서 $\nrm{v - u} \le \bar e$, (H2), 상대 위치 오차 $\varepsilon$, $\lvert \dot c \rvert \le \cdmax$, 필터는 $\hat n^\top u - (1+\beta) r'(c)\dot c \ge -\gamma \hat h$ 를 푼다, $h(0) \ge 0$, 폐루프에 $[0,\infty)$ 의 절대연속 해가 있다(E), 그리고
+\[
+(1+\beta) L_r \cdmax + w + \gamma\varepsilon \le \umax, \qquad \beta\rmin \ge w/\gamma .
+\]
+$w > 0$ 이면 모든 $t$ 에서 $h(t) > -w/\gamma$, 곧 $d(t) > (1+\beta) r(c(t)) - w/\gamma \ge r(c(t)) \ge \rmin$.
+\end{corollary}
+\begin{proof}
+$T^* = \sup\{t \ge 0 : h > -w/\gamma \text{ on } [0,t]\} > 0$ 로 두고 유한하다고 하자. $[0, T^*)$ 에서 (i) $\hat h \ge h - \varepsilon > -w/\gamma - \varepsilon$ 이라 요구 속도가 $\umax$ 이하(실행가능), (ii) $d > (1+\beta) r - w/\gamma \ge r \ge \rmin$, (iii) 4 절과 같은 분해로 $h \le 0$ 인 시각에 $\dot h \ge -\gamma h - w$. 연속성으로 $h(T^*) = -w/\gamma$. $t_0 = \sup\{t \in [0,T^*] : h(t) \ge 0\}$ 로 두면 $h(t_0) = 0$, $(t_0, T^*]$ 에서 $h < 0$. $y = h + w/\gamma$ 는 그 구간에서 $\dot y \ge -\gamma y$ a.e. 이고 $(e^{\gamma t} y)' \ge 0$ 을 적분하면 $y(T^*) \ge (w/\gamma) e^{-\gamma(T^* - t_0)} > 0$ — 모순. $w = 0$ 이면 같은 논법을 $y = h$ 로 적용해 $h \ge 0$(시변 집합의 전방불변성 [4]).
+\end{proof}
+
+\begin{remark}[적용 범위 — 구현의 보장이 아니다]
+구현은 명령을 유지하고(영차 유지 차이가 $w$ 에 없다) 선언 경로의 기울기 $\dot r_k$ 를 쓴다(실제 $r'(c)\dot c$ 와 다르다). 그래서 이 결과는 구현된 필터의 보장으로 읽지 않는다. 또 현행 $\cdmax$ 는 \eqref{eq:feas} 를 등호로 둔 값이라, 외란이 조금이라도 있으면 위 첫 조건이 성립하지 않는다. 원고는 ``집행 경계에 대한 연속시간 논증이 요구하는 조건을 현행 파라미터가 만족하지 않으므로, 선언 경계 결과는 측정된 성능으로 보고한다'' 는 문장만 쓴다.
+\end{remark}
+
+\paragraph{확인 지점.} 선언 장벽 $d - (1+\beta) r_k$ 기준으로 다시 쓰고 $r_k(t) \ge r(c(t))$ 를 보조정리로 두면(보정은 감소만 제한하므로 성립할 것으로 보임) 구현에 가까운 선언 경계 결과가 될 수 있다 — 검토하지 않았다. 이번 수정본에 넣을지.
+
+\section{실측 대조 (태그 16, 결과는 원고 A-8.2-02)}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.34\linewidth}X@{}}
+\toprule
+조건 & 실측 \\
+\midrule
+(C) $\bar e \le 0.50$, 버퍼 $\bar e \le \gamma\beta\rmin = 0.60$ m/s ($\varepsilon = 0$, 정지 사용자) & 띠 안 $\bar e$ 최대: 하한 검증 0.327, 합성 신뢰도 명목 0.300 m/s — 성립. 통합 스택 띠 진입 필터 장착 62 시행 중 61 이 0.38 미만, 1 시행 0.593((C) 초과, 최근접 1.17 m) \\
+$\varepsilon \approx 0.052$ m(사용자 잡음)에서 (C) 0.442, 버퍼 0.334 m/s & 사용자 교란 셀 0.437–0.626 — 조건 밖(관찰로 보고) \\
+(H5) 띠 안 $\gamma T_k \le 1$ & 띠 진입 596 시행, 기록 시각 간격 최대 0.173 s, $\gamma$ 8 셀 0.067 s(한도 0.125) — 위반 0. 시뮬레이션 시계 계단 9 시행(0.36–0.51 s)은 이동 $\le$ 6 mm 라 명령 유지가 아니다 \\
+(H1) 상태 지연 몫 & 벽시계 99 백분위 0.16–0.37 cm, 최대 9.4 cm(미확정, T-B 로 측정) \\
+결론(최소 마진 침범) & 통합 스택 필터 장착 0/2{,}068, 하한 검증 0/180. 시험 셀 2 회(0.6 cm 벽 · 1.9 cm 상태 지연 0.48 s) — 둘 다 가정 밖 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{참고문헌}
+\small
+\begin{enumerate}[label={[\arabic*]}]
+\item A. D. Ames, X. Xu, J. W. Grizzle, P. Tabuada, ``Control barrier function based quadratic programs for safety critical systems,'' \emph{IEEE TAC}, 62(8):3861–3876, 2017. arXiv:1609.06408.
+\item S. Kolathaya, A. D. Ames, ``Input-to-state safety with control barrier functions,'' \emph{IEEE L-CSS}, DOI 10.1109/LCSYS.2018.2853698. arXiv:1803.03035.
+\item J. Breeden, K. Garg, D. Panagou, ``Control barrier functions in sampled-data systems,'' \emph{IEEE L-CSS}, 6:367–372. arXiv:2103.03677 (출판 연도 BibTeX 단계 확인).
+\item A. Wiltz, D. V. Dimarogonas, ``From time-invariant to uniformly time-varying control barrier functions: a constructive approach,'' arXiv:2408.12964, 2024.
+\item W. Xiao, C. Belta, ``Control barrier functions for systems with high relative degree,'' \emph{IEEE CDC}, 2019. DOI 10.1109/CDC40024.2019.9029455.
+\item R. K. Cosner 외, ``Measurement-robust control barrier functions: certainty in safety with uncertainty in state,'' \emph{IROS}, 2021. arXiv:2104.14030.
+\end{enumerate}
+\end{document}
