@@ -253,6 +253,10 @@ SENSITIVITY_CONFIGS: Dict[str, Dict[str, float]] = {
     # 위치 오차 최대 0.174 m · 추종 오차 0.31 m/s 로 w/γ = 0.30 m → β ≥ 0.33, 여유를 두어 0.35(집행 최소 반경 1.215 m).
     # 출발 점검 기준 (1 + β)·r_max 가 출발 위치 약 2.13 m 안에 들도록 r_max 를 1.5 m 로 함께 내린다(2.025 m).
     'beta0.35-rmax1.5': {'brake_buffer_ratio': 0.35, 'r_max': 1.5},
+    # 모의 재심사 7 회차(2026-12-04) 셀 M(ADR-0051 D48) — 제안 구성 β 0.35 에서 중간 고정 마진. B1b 의 고정 반경 = r_max 라
+    # r_max 만 1.1 · 1.3 m 로 내린다(집행 반경 1.485 · 1.755 m, 소파 장면 성공 거리 1.811 m 안). 1.5 m 는 위 구성.
+    'beta0.35-rmax1.1': {'brake_buffer_ratio': 0.35, 'r_max': 1.1},
+    'beta0.35-rmax1.3': {'brake_buffer_ratio': 0.35, 'r_max': 1.3},
 }
 SENSITIVITY_IDS: tuple = tuple(SENSITIVITY_CONFIGS)
 

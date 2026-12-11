@@ -587,7 +587,7 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     ap.add_argument('--sensitivity', nargs='+', default=None, dest='sensitivities',
                     choices=['nominal', 'rmin0.6', 'rmin1.2', 'rmax1.5', 'gamma2', 'gamma8',
                              'umax0.3', 'umax0.8', 'rmax1.2', 'beta0', 'beta1-24', 'beta1-12',
-                             'beta0.35-rmax1.5'],
+                             'beta0.35-rmax1.5', 'beta0.35-rmax1.1', 'beta0.35-rmax1.3'],
                     help='CBF 파라미터 민감도 축 (ADR-0051 D19, R2-13 · D31 중간 고정 마진 · β) — 격자를 구성별로 확장.')
     ap.add_argument('--contention', nargs='+', default=None, dest='contentions',
                     choices=['none', 'cpu-0', 'cpu-all'],

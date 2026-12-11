@@ -325,7 +325,7 @@ def test_sensitivity_nominal_equals_default():
 def test_sensitivity_single_factor_and_rederived_dot_c_max():
     from scenario_params.params import SENSITIVITY_CONFIGS, tier1_cbf_params
     base = tier1_cbf_params('S6')
-    assert len(SENSITIVITY_CONFIGS) == 13
+    assert len(SENSITIVITY_CONFIGS) == 15  # 셀 M(ADR-0051 D48) 두 구성 추가
     for name, over in SENSITIVITY_CONFIGS.items():
         p = tier1_cbf_params('S6', name)
         changed = {k for k in ('r_min', 'r_max', 'gamma', 'u_max', 'brake_buffer_ratio')
@@ -364,8 +364,8 @@ def test_sensitivity_values_match_review_plan():
     from scenario_params.params import SENSITIVITY_IDS, tier1_cbf_params
     vals = {k: sorted({tier1_cbf_params('S6', s)[k] for s in SENSITIVITY_IDS})
             for k in ('r_min', 'r_max', 'gamma', 'u_max')}
-    assert vals == {'r_min': [0.6, 0.9, 1.2], 'r_max': [1.2, 1.5, 1.8], 'gamma': [2.0, 4.0, 8.0],
-                    'u_max': [0.3, 0.5, 0.8]}   # r_max 1.2 = D31 (가) 중간 고정 마진
+    assert vals == {'r_min': [0.6, 0.9, 1.2], 'r_max': [1.1, 1.2, 1.3, 1.5, 1.8], 'gamma': [2.0, 4.0, 8.0],
+                    'u_max': [0.3, 0.5, 0.8]}   # r_max 1.2 = D31 (가), 1.1 · 1.3 = D48 셀 M(β 0.35) 중간 고정 마진
 
 
 def test_sensitivity_invalid():
