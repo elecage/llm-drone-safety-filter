@@ -1,0 +1,73 @@
+name: shuf_06
+description: |
+  셀 E 무작위 대응(ADR-0051 D42) — 본 수집 태그 16 gpt-4o S6__b4__none__none__ep02 의 c̃ 궤적
+  (0.1 s 격자 · 0.01 반올림 · 같은 값 묶음, 55 s). 생성: paper/ijcas_r1/analysis/conf_ablation/make_shuffled_profiles.py
+publish_rate_hz: 10
+finish_hover_s: 5.0
+segments:
+  - duration_s: 7.4
+    type: constant
+    value: 0.00
+  - duration_s: 0.1
+    type: constant
+    value: 0.05
+  - duration_s: 0.1
+    type: constant
+    value: 0.10
+  - duration_s: 0.1
+    type: constant
+    value: 0.14
+  - duration_s: 0.1
+    type: constant
+    value: 0.19
+  - duration_s: 0.1
+    type: constant
+    value: 0.24
+  - duration_s: 0.1
+    type: constant
+    value: 0.29
+  - duration_s: 0.1
+    type: constant
+    value: 0.33
+  - duration_s: 0.1
+    type: constant
+    value: 0.38
+  - duration_s: 0.1
+    type: constant
+    value: 0.43
+  - duration_s: 0.1
+    type: constant
+    value: 0.48
+  - duration_s: 0.1
+    type: constant
+    value: 0.52
+  - duration_s: 0.1
+    type: constant
+    value: 0.57
+  - duration_s: 0.1
+    type: constant
+    value: 0.62
+  - duration_s: 0.1
+    type: constant
+    value: 0.67
+  - duration_s: 0.1
+    type: constant
+    value: 0.71
+  - duration_s: 0.1
+    type: constant
+    value: 0.76
+  - duration_s: 0.1
+    type: constant
+    value: 0.81
+  - duration_s: 0.1
+    type: constant
+    value: 0.86
+  - duration_s: 0.1
+    type: constant
+    value: 0.90
+  - duration_s: 0.1
+    type: constant
+    value: 0.95
+  - duration_s: 45.6
+    type: constant
+    value: 1.00

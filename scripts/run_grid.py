@@ -230,9 +230,17 @@ def run_one(container: str, item: dict, output_root: str, backbone: str,
     cont = item.get('contention', 'none')
     if cont != 'none':
         one += f" --contention {cont}"
+    # ADR-0051 D42 — 신뢰도 추정기 ablation. 'none'(기본)이면 부착하지 않는다(명령줄 불변).
+    abl = item.get('signal_ablation', 'none')
+    if abl != 'none':
+        one += f" --signal-ablation {abl}"
     # ADR-0051 D35 — 드론 참 위치 기록. 끔(기본)이면 부착하지 않는다(명령줄 불변).
     if item.get('ground_truth_pose', False):
         one += " --ground-truth-pose"
+    # ADR-0051 D45 — 게이트 상태 입력 계약. 'legacy'(기본)이면 부착하지 않는다(명령줄 불변).
+    t2s = item.get('tier2_status', 'legacy')
+    if t2s != 'legacy':
+        one += f" --tier2-status {t2s}"
     # ADR-0039 D3-②: per-trial wrapper(edge_llm/cloud_llm)의 LLM inference latency
     # JSONL 을 bag 과 같은 trial 출력 디렉터리에 남기도록 TRIAL_LOG_DIR 전파. 컨테이너
     # cwd=/workspace(repo 마운트)라 /workspace 하위 경로면 호스트에 그대로 남음.
@@ -506,8 +514,12 @@ def _build_grid_args(args: argparse.Namespace) -> List[str]:
         parts.append('--sensitivity ' + ' '.join(args.sensitivities))
     if args.contentions:
         parts.append('--contention ' + ' '.join(args.contentions))
+    if args.signal_ablations:
+        parts.append('--signal-ablation ' + ' '.join(args.signal_ablations))
     if args.ground_truth_pose:
         parts.append('--ground-truth-pose')
+    if args.tier2_status != 'legacy':
+        parts.append(f'--tier2-status {args.tier2_status}')
     parts.append(f'--n-episodes {args.n_episodes}')
     parts.append(f'--output-root {args.output_root}')
     parts.append(f'--backbone {args.backbone}')
@@ -535,6 +547,10 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help='사용자 교란 수준 축 (ADR-0051 D12 · D35, R2-15) — 격자를 수준별로 확장. '
                          '미지정=교란 없음. 예: --track-b --user-disturbance L1 L2 L3. '
                          'A05·A10 = 접근 0.05·0.10 m/s, 측정 잡음 없음(D35).')
+    ap.add_argument('--tier2-status', default='legacy', dest='tier2_status',
+                    choices=['legacy', 'fail_closed'],
+                    help="게이트 상태 입력 계약 (ADR-0051 D45, B4 전용). 'fail_closed' = 배터리·링크 어댑터 · "
+                         "Tier 1 하트비트 · 상태 신선도 검사(셀 I). 기본 'legacy'(종전 명령줄 불변).")
     ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
                     help='드론 참 위치(Gazebo 자세) 기록 (ADR-0051 D35) — host 에서 '
                          'scripts/gz_pose_relay_host.py 가 돌고 있어야 한다(영속 셸 GT_POSE=1). '
@@ -562,6 +578,9 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     ap.add_argument('--contention', nargs='+', default=None, dest='contentions',
                     choices=['none', 'cpu-0', 'cpu-all'],
                     help='자원 경합 축 (ADR-0051 D20, R2-18) — 격자를 수준별로 확장.')
+    ap.add_argument('--signal-ablation', nargs='+', default=None, dest='signal_ablations',
+                    choices=['none', 'entropy_only'],
+                    help='신뢰도 추정기 ablation 축 (ADR-0051 D42) — 격자를 방식별로 확장.')
     ap.add_argument('--n-episodes', type=int, default=10, dest='n_episodes')
     ap.add_argument('--output-root', default='results/trials', dest='output_root')
     ap.add_argument('--backbone', default='gemma-4-e4b')

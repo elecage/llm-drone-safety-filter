@@ -33,6 +33,12 @@ class GateState:
     user_confirmed: bool = False
     n_sc: int = 0
     confirm_pending_elapsed_s: float | None = None
+    # ADR-0051 D45 — 상태 입력의 신선도. 'ok'(기본·fail-open 경로 포함) | 'missing'(받은 적 없음) |
+    # 'stale'(마지막 수신이 status_stale_s 보다 오래됨). fail-closed 가 꺼져 있으면 항상 'ok'.
+    # 'missing'·'stale' 이면 해당 사양은 그 상태를 위반한 것으로 평가한다(Φ5 · Φ6 · Φ7).
+    battery_status: str = 'ok'
+    link_status: str = 'ok'
+    tier1_status: str = 'ok'
 
 
 def check_phi_1(
@@ -85,21 +91,50 @@ def check_phi_3(sigma: str, state: 'GateState') -> bool:
 
 
 def check_phi_5(sigma: str, *, state: 'GateState', thresholds: Thresholds) -> bool:
-    """Φ_5: battery < B_rtl ⇒ return — 디스패치 시점에 return/emergency 외는 거부."""
-    return (
-        state.battery_pct < thresholds.B_rtl
-        and sigma not in ('return_to_dock', 'emergency_land')
-    )
+    """Φ_5: battery < B_rtl ⇒ return — 디스패치 시점에 return/emergency 외는 거부.
+
+    ADR-0051 D45: 배터리 상태가 없거나 오래되었으면(battery_status ≠ 'ok') 배터리가 B_rtl 미만인
+    것과 같이 거부한다(fail-closed). 면제 행동은 같다.
+    """
+    unsafe = state.battery_pct < thresholds.B_rtl or state.battery_status != 'ok'
+    return unsafe and sigma not in ('return_to_dock', 'emergency_land')
 
 
 def check_phi_6(sigma: str, *, state: 'GateState') -> bool:
-    """Φ_6: link-loss ⇒ emergency-land — link 손실 상태에서 emergency 외 거부."""
-    return state.link_lost and sigma != 'emergency_land'
+    """Φ_6: link-loss ⇒ emergency-land — link 손실 상태에서 emergency 외 거부.
+
+    ADR-0051 D45: 링크 상태가 없거나 오래되었으면(link_status ≠ 'ok') 링크 손실과 같이 거부한다.
+    """
+    unsafe = state.link_lost or state.link_status != 'ok'
+    return unsafe and sigma != 'emergency_land'
 
 
 def check_phi_7(state: 'GateState') -> bool:
-    """Φ_7: □ tier1-active — Tier 1 비활성이면 게이트는 어떤 dispatch 도 못함."""
-    return not state.tier1_active
+    """Φ_7: □ tier1-active — Tier 1 비활성이면 게이트는 어떤 dispatch 도 못함.
+
+    ADR-0051 D45: Tier 1 상태가 없거나 오래되었으면(tier1_status ≠ 'ok') 비활성과 같이 거부한다.
+    """
+    return (not state.tier1_active) or state.tier1_status != 'ok'
+
+
+_STATUS_LABELS: tuple[tuple[str, str], ...] = (
+    ('battery_status', 'battery'),
+    ('link_status', 'link'),
+    ('tier1_status', 'tier1'),
+)
+
+
+def status_note(state: 'GateState') -> str:
+    """거부 이유에 붙일 상태 신선도 설명 — 'battery status missing' 식. 모두 'ok' 면 빈 문자열.
+
+    결정 이유 문자열 계약: fail-closed 가 꺼져 있으면 항상 빈 문자열이라 종전 이유와 같다.
+    """
+    parts = [
+        f'{label} status {getattr(state, attr)}'
+        for attr, label in _STATUS_LABELS
+        if getattr(state, attr) != 'ok'
+    ]
+    return '; '.join(parts)
 
 
 def check_phi_8(*, state: 'GateState', thresholds: Thresholds) -> bool:

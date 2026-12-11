@@ -153,7 +153,7 @@ class TestPlanToJsonRoundTrip:
             'trial_id', 'status', 'scenario', 'baseline', 'fault',
             'episode', 'confidence_source', 'user_disturbance', 'candidate_profile',
             'radius_map', 'map_rate', 'gate_event', 'sensitivity', 'contention',
-            'ground_truth_pose', 'bag_dir',
+            'signal_ablation', 'ground_truth_pose', 'tier2_status', 'bag_dir',
         }
         assert jt['scenario'] == 'S6'
         assert jt['baseline'] == 'b1a'
@@ -215,3 +215,4 @@ class TestConfidenceProfileExpansion:
                 confidence_source=jt['confidence_source'],
             )
             assert rebuilt.trial_id == jt['trial_id']
+

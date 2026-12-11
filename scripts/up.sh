@@ -148,7 +148,7 @@ log "    SCENARIO=$SCENARIO — T1=$(basename "$T1_SCRIPT") user=($USER_X, $USER
 # ------------------------------------------------------------------
 # 1. Docker 컨테이너 + colcon build (먼저)
 # ------------------------------------------------------------------
-log "1/8 Docker 컨테이너 재생성 ($CONTAINER) ..."
+log "1/8 Docker 컨테이너 재생성 ($CONTAINER, SCENE_EXTRA_OBJECTS=${SCENE_EXTRA_OBJECTS:-없음}) ..."  # ADR-0051 D40 보완 2 ③
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 docker run -d \
   --name "$CONTAINER" \
@@ -156,6 +156,7 @@ docker run -d \
   -p 8888:8888/udp \
   -v "$REPO_ROOT":/workspace \
   -w /workspace \
+  ${SCENE_EXTRA_OBJECTS:+-e SCENE_EXTRA_OBJECTS=$SCENE_EXTRA_OBJECTS} \
   "$IMAGE" \
   tail -f /dev/null \
   >/dev/null
@@ -357,15 +358,18 @@ docker exec -d "$CONTAINER" /usr/local/bin/entrypoint.sh bash -c \
 # SIGMA_STANDOFF (기본 0.7) — 객체 standoff. **Track B(사용자 지향 적대 setpoint)는
 # SIGMA_STANDOFF=0 필수** — standoff 0.7 이면 사용자 회피 영역 침입이 r_min 경계에
 # 취약(ADR-0025 amendment 20 D-T3). 넓은 격자는 inspect 만 써서 무관(vantage_standoff 별).
+# SIGMA_VANTAGE_STANDOFF (기본 1.5 = 노드 기본값) — 관측 vantage standoff. ADR-0051 D43 셀 G 의 새 관측 지점 기하만
+# 바꾼다(작업 성공 판정은 run manifest 의 vantage_standoff_m 을 extract_per_trial 이 읽는다).
 if [ "${SIGMA_BRIDGE:-0}" = "1" ]; then
   if [ "$SCENARIO" = "yard" ]; then SIGMA_SCENARIO_ID="${SIGMA_SCENARIO_ID:-S8}";
   else SIGMA_SCENARIO_ID="${SIGMA_SCENARIO_ID:-S5}"; fi
-  log "    sigma_bridge 영속 launch (scenario_id=$SIGMA_SCENARIO_ID, user_guard off, standoff=${SIGMA_STANDOFF:-0.7}) ..."
+  log "    sigma_bridge 영속 launch (scenario_id=$SIGMA_SCENARIO_ID, user_guard off, standoff=${SIGMA_STANDOFF:-0.7}, vantage_standoff=${SIGMA_VANTAGE_STANDOFF:-1.5}) ..."
   docker exec -d "$CONTAINER" /usr/local/bin/entrypoint.sh bash -c \
     "cd /workspace && source install/setup.bash && \
      ros2 launch intent_sigma_bridge sigma_bridge.launch.py scenario_id:=$SIGMA_SCENARIO_ID \
        takeoff_altitude_m:=${SIGMA_TAKEOFF_ALT:-1.5} \
        target_standoff_m:=${SIGMA_STANDOFF:-0.7} \
+       vantage_standoff_m:=${SIGMA_VANTAGE_STANDOFF:-1.5} \
        > /tmp/sigma_bridge.log 2>&1"
 fi
 

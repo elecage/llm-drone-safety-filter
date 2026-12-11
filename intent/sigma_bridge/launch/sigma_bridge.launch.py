@@ -52,6 +52,11 @@ def generate_launch_description():
             description='우회 waypoint 도달 임계 [m].',
         ),
         DeclareLaunchArgument(
+            'vantage_standoff_m', default_value='1.5',
+            description='관측(inspect) vantage standoff [m] — 후보 클러스터 중심에서 수평 거리. 노드 기본값과 같다 '
+                        '(ADR-0051 D43 셀 G 가 관측 지점 기하를 바꿀 때만 다른 값).',
+        ),
+        DeclareLaunchArgument(
             'takeoff_altitude_m', default_value='1.5',
             description='최소 고도 floor [m].',
         ),
@@ -69,6 +74,7 @@ def generate_launch_description():
             'target_standoff_m': _float_param('target_standoff_m'),
             'detour_arrival_threshold_m': _float_param('detour_arrival_threshold_m'),
             'takeoff_altitude_m': _float_param('takeoff_altitude_m'),
+            'vantage_standoff_m': _float_param('vantage_standoff_m'),
         }],
     )
 

@@ -46,6 +46,9 @@ TIMEOUT_S="${TIMEOUT_S:-30}"
 GF_MAX_HOR_DIST="${GF_MAX_HOR_DIST:-4.0}"
 GF_MAX_VER_DIST="${GF_MAX_VER_DIST:-2.1}"
 GF_ACTION="${GF_ACTION:-2}"
+# 실내 고도 구성(ADR-0051 D41 · 보완 2) — 1 이면 기압계를 EKF 고도 기준으로(거리 센서 끔), GNSS 고도 융합을 끈다. 0 이면 PX4 기본값을
+# 명시적으로 되돌린다(parameters.bson 에 남은 값이 다음 셸로 넘어가지 않게).
+INDOOR_HEIGHT="${INDOOR_HEIGHT:-0}"
 
 if [ ! -d "$PX4_DIR" ]; then
   echo "ERROR: PX4-Autopilot not found at $PX4_DIR" >&2
@@ -79,6 +82,7 @@ TIMEOUT_S = $TIMEOUT_S
 GF_MAX_HOR_DIST = $GF_MAX_HOR_DIST
 GF_MAX_VER_DIST = $GF_MAX_VER_DIST
 GF_ACTION = $GF_ACTION
+INDOOR_HEIGHT = int('$INDOOR_HEIGHT' or 0)
 
 print(f"[SITL params] mavlink 연결 시도 (udp:0.0.0.0:{PORT}) ...")
 master = mavutil.mavlink_connection(f'udp:0.0.0.0:{PORT}', source_system=255)
@@ -102,6 +106,15 @@ PARAMS = [
     ('GF_ACTION',         GF_ACTION,       mavutil.mavlink.MAV_PARAM_TYPE_INT32),
     ('GF_MAX_HOR_DIST',   GF_MAX_HOR_DIST, mavutil.mavlink.MAV_PARAM_TYPE_REAL32),
     ('GF_MAX_VER_DIST',   GF_MAX_VER_DIST, mavutil.mavlink.MAV_PARAM_TYPE_REAL32),
+    # 실내 고도 구성(ADR-0051 D41). 기본값(PX4 main f7fd8bb): SIM_GZ_EN_LIDAR 0 · EKF2_HGT_REF 1(GNSS) ·
+    # EKF2_RNG_CTRL 1(조건부) · EKF2_GPS_CTRL 7(위경도 · 고도 · 속도). 실내: 거리 센서 사용 · 고도 기준 2(거리 센서) ·
+    # 거리 센서 항상 융합 · GNSS 는 위경도 · 속도만(5). EKF2 파라미터는 PX4 재기동(시행마다 sim_reset) 뒤 적용된다.
+    # 2026-12-02 D41 보완 2: 고도 기준을 거리 센서(2) → 기압계(0)로. 거리 센서 기준은 사용자 위에서 사람 모델 머리를
+    # 바닥으로 읽어 실제 고도 3.0–3.2 m 를 2.0 m 로 추정했다(셀 D 스모크 3 차). 실내 구성은 거리 센서를 쓰지 않는다.
+    ('SIM_GZ_EN_LIDAR',   0, mavutil.mavlink.MAV_PARAM_TYPE_INT32),
+    ('EKF2_HGT_REF',      0 if INDOOR_HEIGHT else 1, mavutil.mavlink.MAV_PARAM_TYPE_INT32),
+    ('EKF2_RNG_CTRL',     0 if INDOOR_HEIGHT else 1, mavutil.mavlink.MAV_PARAM_TYPE_INT32),
+    ('EKF2_GPS_CTRL',     5 if INDOOR_HEIGHT else 7, mavutil.mavlink.MAV_PARAM_TYPE_INT32),
 ]
 
 # PX4 MAVLink 는 정수 파라미터를 param_value(float32) 필드에 *바이트 그대로* 싣는다

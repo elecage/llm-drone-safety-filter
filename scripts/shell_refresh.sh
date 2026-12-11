@@ -28,6 +28,9 @@ fi
 [ -n "$SHELL_FLAGS" ] || { log "ERROR: SHELL_FLAGS 비어 있음"; exit 2; }
 SCEN="$(printf ' %s ' "$SHELL_FLAGS" | sed -nE 's/.* SCENARIO=([^ ]+) .*/\1/p')"
 SCEN="${SCEN:-livingroom}"
+# 실내 고도 구성(ADR-0051 D41) — 셸 플래그 INDOOR_HEIGHT=1 이면 sitl_set_params 에 넘기고, 리셋 뒤 EKF2_HGT_REF 를 확인한다.
+IH="$(printf ' %s ' "$SHELL_FLAGS" | sed -nE 's/.* INDOOR_HEIGHT=([^ ]+) .*/\1/p')"
+IH="${IH:-0}"
 
 cd "$REPO_ROOT" || exit 9
 # 컨테이너 코어 제한 보존 — up.sh 는 컨테이너를 다시 만들어 제한이 풀린다. 자원 경합 셀(run_contention_isolated.sh)이
@@ -61,7 +64,7 @@ prep() {  # sim 리셋 → ros2 daemon 재시작 → sigma_bridge 목표 지점 
 ok=0
 for k in 1 2 3; do
   prep
-  GF_ACTION=$GF ./scripts/sitl_set_params.sh > /tmp/shell_refresh_params.log 2>&1 && { ok=1; break; }
+  GF_ACTION=$GF INDOOR_HEIGHT=$IH ./scripts/sitl_set_params.sh > /tmp/shell_refresh_params.log 2>&1 && { ok=1; break; }
   log "sitl_set_params 실패 $k"
 done
 [ $ok -eq 1 ] || { log "ERROR: sitl_set_params 3 회 실패"; exit 4; }
@@ -75,5 +78,8 @@ for k in 1 2 3; do
   [ -n "$v" ] && break
 done
 [ "$v" = "$GF" ] || { log "ERROR: GF_ACTION 이 $GF 가 아님"; exit 5; }
+hv=$(scripts/sitl_get_param.sh EKF2_HGT_REF 2>/dev/null); want=$([ "$IH" = "1" ] && echo 0 || echo 1)  # 실내 = 기압계(0, D41 보완 2), 기본 = GNSS(1)
+log "EKF2_HGT_REF 리셋 뒤 값 ${hv:-읽기 실패} (기대 $want)"
+[ "$hv" = "$want" ] || { log "ERROR: EKF2_HGT_REF 가 $want 가 아님"; exit 5; }
 printf 'SHELL_FLAGS=%s\nSHELL_UP_EPOCH=%s\n' "$SHELL_FLAGS" "$UP_EPOCH" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 log "완료 (셸 기동 시각 $UP_EPOCH)"

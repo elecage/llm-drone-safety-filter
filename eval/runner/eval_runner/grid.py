@@ -84,6 +84,8 @@ def build_trial_spec(
     sensitivity: str = 'nominal',
     contention: str = 'none',
     ground_truth_pose: bool = False,
+    signal_ablation: str = 'none',
+    tier2_status: str = 'legacy',
 ) -> TrialSpec:
     """단일 cell → TrialSpec — generate_trial_grid 의 cell 구성과 *동일* 로직.
 
@@ -136,6 +138,8 @@ def build_trial_spec(
         sensitivity=sensitivity,
         contention=contention,
         ground_truth_pose=ground_truth_pose,
+        signal_ablation=signal_ablation,
+        tier2_status=tier2_status,
     )
 
 

@@ -63,7 +63,7 @@ from rclpy.qos import (
 
 from std_msgs.msg import Bool, Float32, String
 
-from intent_confidence.estimator import GInputs, compute_g, rate_limit_step
+from intent_confidence.estimator import GInputs, SIGNAL_ABLATIONS, ablate_signals, compute_g, rate_limit_step
 from intent_confidence.live_signals import (
     DetectionCandidate,
     ParsedSigma,
@@ -133,8 +133,17 @@ class EstimatorNode(Node):
         # 닫는 Bool 토픽. 닫힌 동안 s1 latch 보류(도달 전 빈 s1 동결 차단). 미수신
         # 기본 open(True) — 기존 동작·gate 없는 경로(move_to 등) 보존.
         self.declare_parameter('grounding_gate_topic', '/intent/grounding_gate')
+        # 신뢰도 추정기 ablation (ADR-0051 D42 셀 E) — live 모드에서 'entropy_only' 이면 c = s1 (s2 · s3 중립).
+        self.declare_parameter('signal_ablation', 'none')
 
         self.mode = str(self.get_parameter('estimator_mode').value).strip().lower()
+        self.signal_ablation = str(self.get_parameter('signal_ablation').value).strip().lower()
+        if self.signal_ablation not in SIGNAL_ABLATIONS:
+            raise RuntimeError(f'signal_ablation 은 {SIGNAL_ABLATIONS} 중 하나: {self.signal_ablation!r}')
+        if self.signal_ablation != 'none' and self.mode != 'live':
+            raise RuntimeError(f'signal_ablation={self.signal_ablation!r} 은 live 모드에서만 (현재 {self.mode!r})')
+        if self.signal_ablation != 'none':
+            self.get_logger().warn(f'신뢰도 추정기 ablation: {self.signal_ablation} (ADR-0051 D42)')
         if self.mode not in ('synthesis', 'live', 'external'):
             raise RuntimeError(
                 f"estimator_mode 는 'synthesis' | 'live' | 'external': {self.mode!r}"
@@ -534,6 +543,7 @@ class EstimatorNode(Node):
             s1_absent=s1_absent, s2_absent=s2_absent, s3_absent=s3_absent,
             s3_structural=active.s3_structural,  # ADR-0020 D8 — edge 곱 제외
         )
+        signals = ablate_signals(signals, self.signal_ablation)  # ADR-0051 D42 — 'none' 이면 그대로
         c_raw = compute_g(signals)
         c_tilde_prev = self.c_tilde
         self.c_tilde = rate_limit_step(c_raw, self.c_tilde, max(dt, 1e-9), self.dot_c_max)

@@ -205,3 +205,20 @@ class TestOvdSynonyms:
     def test_launch_str_unknown_location_raises(self) -> None:
         with pytest.raises(RuntimeError):
             ovd_vocabulary_launch_str('kitchen')
+
+
+def test_extra_objects_env_gated(monkeypatch):
+    """ADR-0051 D40 보완 2 ③ — SCENE_EXTRA_OBJECTS 가 있을 때만 휠체어가 붙는다(기본 장면 · 어휘 불변)."""
+    from scenario_params.scene import ovd_vocabulary_all, scene_objects_for_location
+    monkeypatch.delenv('SCENE_EXTRA_OBJECTS', raising=False)
+    base = scene_objects_for_location('livingroom')
+    assert 'wheelchair' not in [o['name'] for o in base] and 'wheelchair' not in ovd_vocabulary_all()
+    monkeypatch.setenv('SCENE_EXTRA_OBJECTS', 'wheelchair')
+    ext = scene_objects_for_location('livingroom')
+    assert [o['name'] for o in ext][-1] == 'wheelchair' and len(ext) == len(base) + 1
+    assert 'wheelchair' in ovd_vocabulary_all()
+    assert 'wheelchair' not in [o['name'] for o in scene_objects_for_location('yard')]
+    monkeypatch.setenv('SCENE_EXTRA_OBJECTS', 'piano')
+    import pytest
+    with pytest.raises(RuntimeError):
+        scene_objects_for_location('livingroom')

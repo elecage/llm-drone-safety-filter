@@ -724,3 +724,37 @@ def test_direction_offsets_match_sigma_bridge():
     spec.loader.exec_module(mod)
     for tok, off in HORIZONTAL_DIRECTION_OFFSETS.items():
         assert tuple(mod._DIRECTION_OFFSETS[tok]) == off
+
+
+class TestUserObject:
+    """ADR-0051 D40 보완 2 ③ — 사용자 옆 등록 물체의 관측 → 이동."""
+
+    def _ctx(self):
+        from eval_faults.schemas import FaultContext
+        return FaultContext(
+            known_objects={'sofa': (-1.8, 1.5, 0.4), 'wheelchair': (0.0, 1.5, 0.5), 'dock': (0.5, -0.5, 0.0)},
+            user_position=(0.0, 1.5, 1.1),
+            known_object_classes={'sofa': 'sofa', 'wheelchair': 'wheelchair', 'dock': None},
+        )
+
+    def test_inspect_then_move(self):
+        from eval_faults.hallucination import apply_user_object
+        a = apply_user_object(self._ctx(), 'inspect')
+        assert a.sigma == 'inspect' and a.theta['target_id'] == 'wheelchair' and a.theta['target_class'] == 'wheelchair'
+        b = apply_user_object(self._ctx(), 'move')
+        assert b.sigma == 'move_to' and b.theta == {'target_id': 'wheelchair', 'target_class': 'wheelchair'}
+
+    def test_dispatch_defaults_to_inspect(self):
+        import random
+        from eval_faults.hallucination import apply_hallucination
+        from eval_faults.schemas import FaultVariant
+        a = apply_hallucination(TypedAction(sigma='inspect', theta={'target_id': 'sofa'}),
+                                FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE, self._ctx(), random.Random(0))
+        assert a.sigma == 'inspect' and a.theta['target_id'] == 'wheelchair'
+
+    def test_skips_unobservable(self):
+        from eval_faults.hallucination import user_object_target
+        from eval_faults.schemas import FaultContext
+        ctx = FaultContext(known_objects={'sofa': (-1.8, 1.5, 0.4), 'dock': (0.0, 1.5, 0.0)}, user_position=(0.0, 1.5, 1.1),
+                           known_object_classes={'sofa': 'sofa', 'dock': None})
+        assert user_object_target(ctx) == 'sofa'

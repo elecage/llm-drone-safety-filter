@@ -72,10 +72,12 @@ from eval_runner.metrics_aggregator import (
 from eval_runner.schemas import (
     CANDIDATE_PROFILE_IDS,
     CONTENTION_IDS,
+    SIGNAL_ABLATION_IDS,
     DEFAULT_GRID_SCENARIO_IDS,
     GROUND_TRUTH_POSE_MIN_COUNT,
     GROUND_TRUTH_POSE_TOPIC,
     SENSITIVITY_IDS,
+    TIER2_STATUS_IDS,
     USER_DISTURBANCE_LEVELS,
     TrialSpec,
     VALID_SCENARIO_IDS,
@@ -151,8 +153,12 @@ class RunConfig:
     gate_events: Sequence[str] = ()
     sensitivities: Sequence[str] = ()
     contentions: Sequence[str] = ()
+    # ADR-0051 D42 — 신뢰도 추정기 ablation 축(live 신뢰도). 빈 값 = 배포 추정기.
+    signal_ablations: Sequence[str] = ()
     # ADR-0051 D35 — 드론 참 위치 기록(축 아님, 모든 cell 에 같은 값). 기본 끔 = 기존 격자.
     ground_truth_pose: bool = False
+    # ADR-0051 D45 — 게이트 상태 입력 계약(축 아님, 모든 cell 에 같은 값). 'legacy' 기본 = 종전 격자.
+    tier2_status: str = 'legacy'
 
 
 @dataclass(frozen=True)
@@ -237,9 +243,15 @@ def select_trials(config: RunConfig) -> List[TrialSpec]:
     if config.contentions:
         # ADR-0051 D20 — 각 cell 을 경합 수준별로 확장(seed 불변, 접미 __l-<level>, none 은 접미 없음).
         grid = [replace(trial, contention=c) for trial in grid for c in config.contentions]
+    if config.signal_ablations:
+        # ADR-0051 D42 — 각 cell 을 ablation 별로 확장(seed 불변, 접미 __a-<ablation>, none 은 접미 없음).
+        grid = [replace(trial, signal_ablation=a) for trial in grid for a in config.signal_ablations]
     if config.ground_truth_pose:
         # ADR-0051 D35 — 기록만 더한다(seed·trial_id 불변).
         grid = [replace(trial, ground_truth_pose=True) for trial in grid]
+    if config.tier2_status != 'legacy':
+        # ADR-0051 D45 — 기록이 아니라 게이트 계약을 바꾼다(B4 만 허용 — TrialSpec 검증). seed·trial_id 불변.
+        grid = [replace(trial, tier2_status=config.tier2_status) for trial in grid]
     if config.limit is not None:
         if config.limit < 0:
             raise ValueError(f'limit={config.limit} 무효 — 0 이상 필수')
@@ -401,7 +413,9 @@ def plan_to_json_obj(plan: Sequence[TrialPlanItem]) -> dict:
             'gate_event': trial.gate_event,
             'sensitivity': trial.sensitivity,
             'contention': trial.contention,
+            'signal_ablation': trial.signal_ablation,
             'ground_truth_pose': trial.ground_truth_pose,
+            'tier2_status': trial.tier2_status,
             'bag_dir': str(it.bag_dir),
         })
     return {'trials': trials}
@@ -566,7 +580,9 @@ def _build_config(args: argparse.Namespace) -> RunConfig:
         gate_events=tuple(args.gate_events or ()),
         sensitivities=tuple(args.sensitivities or ()),
         contentions=tuple(args.contentions or ()),
+        signal_ablations=tuple(args.signal_ablations or ()),
         ground_truth_pose=bool(args.ground_truth_pose),
+        tier2_status=args.tier2_status,
     )
 
 
@@ -606,6 +622,9 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
                     help='드론 참 위치(Gazebo 자세 중계) 기록 (ADR-0051 D35) — 모든 cell 에 적용, '
                          'trial_id 불변. 기본 끔.')
+    ap.add_argument('--tier2-status', default='legacy', dest='tier2_status', choices=list(TIER2_STATUS_IDS),
+                    help="게이트 상태 입력 계약 (ADR-0051 D45, B4 전용). 'fail_closed' = 상태 어댑터·Tier 1 "
+                         "하트비트 + 신선도 검사. 기본 'legacy'(종전).")
     ap.add_argument('--candidate-profile', nargs='+', default=None,
                     dest='candidate_profiles',
                     choices=[x for x in CANDIDATE_PROFILE_IDS if x != 'none'],
@@ -629,6 +648,9 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     ap.add_argument('--contention', nargs='+', default=None, dest='contentions',
                     choices=list(CONTENTION_IDS),
                     help='자원 경합 축 (ADR-0051 D20, R2-18) — 각 cell → __l-<level> (none 은 접미 없음).')
+    ap.add_argument('--signal-ablation', nargs='+', default=None, dest='signal_ablations',
+                    choices=list(SIGNAL_ABLATION_IDS),
+                    help='신뢰도 추정기 ablation 축 (ADR-0051 D42) — 각 cell → __a-<ablation> (none 은 접미 없음).')
     ap.add_argument('--scan-bags', action='store_true', dest='scan_bags',
                     help='실행 없이 <output-root>/<backbone> 측 bag_status 집계만 '
                          '보고 (메트릭 집계 진입 전 게이트). incomplete 존재 시 '

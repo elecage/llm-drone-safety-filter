@@ -418,6 +418,10 @@
       <pose>0.0 1.5 1.1 0 0 0</pose>
       <link name="link">
         <visual name="vis">
+          <!-- 2026-12-02: 가시성 비트 2 — 하향 거리 센서(px4vision_indoor lidar, visibility_mask 가 비트 2 를 뺌)는
+               이 구를 보지 않는다. 셀 D 스모크에서 거리 센서가 사용자 위 구 꼭대기(1.8 m)를 바닥으로 읽어
+               고도 추정이 약 0.06 m 어긋났다(ADR-0051 D41 보완). 카메라 · GUI 는 기본 마스크라 종전과 같이 본다. -->
+          <visibility_flags>2</visibility_flags>
           <geometry>
             <sphere>
               <radius>0.7</radius>

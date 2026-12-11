@@ -73,6 +73,11 @@ class Tier2GateNode(Node):
         # 실행 계층(sigma_bridge)의 목표 지점 — INSPECT 종료 판정 기준(ADR-0051 §미결 5 (나)).
         # 빈 문자열이면 구독하지 않는다(종전 동작: 객체 좌표 target_poses 로 판정).
         self.declare_parameter('viewpoint_topic', '/intent/target_waypoint')
+        # ADR-0051 D45 — 상태 입력(배터리·링크·Tier 1) fail-closed. 기본 False 는 종전 동작(상태 기본값 =
+        # 정상, 나이 검사 없음)이라 과거 run 을 재현한다. True 이면 받은 적 없거나 마지막 수신이 status_stale_s
+        # 보다 오래된 상태를 위반으로 본다(Φ5·Φ6·Φ7 과 같은 거부 경로, 이유에 'status missing/stale').
+        self.declare_parameter('status_fail_closed', False)
+        self.declare_parameter('status_stale_s', 1.0)
 
         self._geofence = Geofence(
             xmin=float(self.get_parameter('geofence_xmin').value),
@@ -109,6 +114,10 @@ class Tier2GateNode(Node):
 
         # ---- 세션 상태 ----
         self._session = GateSession(target_poses=target_poses, dock_pos_enu=dock)
+        self._fail_closed = bool(self.get_parameter('status_fail_closed').value)
+        self._stale_s = float(self.get_parameter('status_stale_s').value)
+        if self._stale_s <= 0.0:
+            raise ValueError(f'status_stale_s={self._stale_s} > 0 이어야 함 (ADR-0051 D45)')
         # estimator 가 발행하는 최신 신뢰도 (None = 아직 미수신 → default_confidence).
         self._latest_c: float | None = None
         self._default_c = float(self.get_parameter('default_confidence').value)
@@ -169,7 +178,8 @@ class Tier2GateNode(Node):
             f'y[{self._geofence.ymin},{self._geofence.ymax}] '
             f'z[{self._geofence.zmin},{self._geofence.zmax}] '
             f'known={sorted(self._known)} '
-            f'c_lo={self._thresholds.c_lo} c_hi={self._thresholds.c_hi}'
+            f'c_lo={self._thresholds.c_lo} c_hi={self._thresholds.c_hi} '
+            f'status_fail_closed={self._fail_closed} status_stale_s={self._stale_s}'
         )
 
     # ------------------------------------------------------------------
@@ -197,7 +207,9 @@ class Tier2GateNode(Node):
             return
 
         now = self._now()
-        gs = self._session.to_gate_state(now=now)
+        gs = self._session.to_gate_state(
+            now=now, fail_closed=self._fail_closed, stale_s=self._stale_s,
+        )
         activity_before = self._session.activity
         result = gate(
             sigma, theta, c,
@@ -222,14 +234,17 @@ class Tier2GateNode(Node):
         self._publish_decision(
             result.decision.value, result.reason, list(result.violations),
             sigma, theta, c, activity=activity_before.name,
+            status=_status_summary(gs, self._fail_closed),
         )
 
     def _publish_decision(
         self, decision: str, reason: str, violations: list,
         sigma: Any, theta: Any, c: Any, activity: str | None = None,
+        status: dict | None = None,
     ) -> None:
         # activity = 결정 시점(전이 전) 게이트 활동 상태 — Φ10 의 진행 중 조건(C3–C7)을 bag 에서 재구성 없이
         # 확인하는 기록(ADR-0051 §미결 5 (나) 스모크). 결정 함수 입력과 같은 값이며 동작에는 쓰지 않는다.
+        # status = 상태 입력 신선도 기록(ADR-0051 D45, 필드 추가만 — 종전 키는 그대로).
         payload = json.dumps({
             'decision': decision,
             'reason': reason,
@@ -238,6 +253,8 @@ class Tier2GateNode(Node):
             'theta': theta,
             'c': c,
             'activity': activity,
+            'status': status if status is not None else _status_summary(None, self._fail_closed),
+            'fail_closed': self._fail_closed,
         })
         self._pub_decision.publish(String(data=payload))
 
@@ -267,13 +284,13 @@ class Tier2GateNode(Node):
         self._session.viewpoint_enu = (float(p.x), float(p.y), float(p.z))
 
     def _on_battery(self, msg: Float32) -> None:
-        self._session.battery_pct = float(msg.data)
+        self._session.on_battery(float(msg.data), now=self._now())
 
     def _on_link_lost(self, msg: Bool) -> None:
-        self._session.link_lost = bool(msg.data)
+        self._session.on_link_lost(bool(msg.data), now=self._now())
 
     def _on_tier1(self, msg: Bool) -> None:
-        self._session.tier1_active = bool(msg.data)
+        self._session.on_tier1(bool(msg.data), now=self._now())
 
     # ------------------------------------------------------------------
     # Progress timer
@@ -292,6 +309,21 @@ class Tier2GateNode(Node):
     def _now(self) -> float:
         """ROS clock 의 현 시각 [s] — `time.monotonic()` 미사용."""
         return self.get_clock().now().nanoseconds * 1e-9
+
+
+def _status_summary(gs: Any, fail_closed: bool) -> dict:
+    """결정 기록용 상태 신선도 요약 (ADR-0051 D45). gs 가 None 이면 상태 미평가(입력 무효 등).
+
+    값은 'ok' · 'missing' · 'stale' 중 하나이며, fail-closed 가 꺼져 있으면 신선도를 보지 않으므로 'ok'
+    로 기록되고 fail_closed=False 로 구분된다.
+    """
+    if gs is None:
+        return {'battery': 'unevaluated', 'link': 'unevaluated', 'tier1': 'unevaluated'}
+    return {
+        'battery': gs.battery_status,
+        'link': gs.link_status,
+        'tier1': gs.tier1_status,
+    }
 
 
 def main() -> None:

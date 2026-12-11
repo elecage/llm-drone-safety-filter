@@ -195,6 +195,13 @@ NODE_NAME_INTENT_LLM = 'intent_llm_wrapper'
 NODE_NAME_CONTEXT_GRAPH = 'intent_context_graph'
 NODE_NAME_TIER2_GATE = 'tier2_gate'
 NODE_NAME_TIER2_ADAPTER = 'tier2_px4_adapter'
+# ADR-0051 D45 — 게이트 상태 입력(fail_closed 구성만). 배터리·링크 어댑터와 Tier 1 하트비트.
+NODE_NAME_TIER2_STATUS = 'tier2_status_adapter'
+TIER2_BATTERY_TOPIC = '/tier2/sensor/battery_pct'
+TIER2_LINK_LOST_TOPIC = '/tier2/sensor/link_lost'
+TIER1_ACTIVE_TOPIC = '/tier1/state/active'
+# fail_closed 구성의 상태 신선도 한계 [s] — 게이트 기본값과 같다(ADR-0051 D45 T_stale).
+TIER2_STATUS_STALE_S = 1.0
 # ADR-0051 §미결 5 (나) — 게이트 INSPECT 종료 판정 입력(위치·실행 계층 목표 지점). B4 만 기록.
 TIER2_POSITION_TOPIC = '/tier2/sensor/drone_position_enu'
 TARGET_WAYPOINT_TOPIC = '/intent/target_waypoint'
@@ -349,6 +356,10 @@ def compose_trial_node_specs(
             tier1_params['dot_c_max_override'] = _map_dot_c_max
         elif trial.radius_map != 'affine':
             tier1_params['availability_strict'] = False
+    # ADR-0051 D45 — fail_closed 구성은 Tier 1 하트비트를 낸다(게이트 Φ7 입력). legacy 는 불변.
+    if trial.tier2_status == 'fail_closed':
+        tier1_params['publish_heartbeat'] = True
+        tier1_params['heartbeat_topic'] = TIER1_ACTIVE_TOPIC
     specs.append(NodeSpec(
         package='tier1_filter',
         executable='filter_node',
@@ -407,6 +418,11 @@ def compose_trial_node_specs(
             'decision_topic': '/tier2/decision',
         }
         gate_params.update(_gate_scenario_params(trial.scenario_id))
+        if trial.tier2_status == 'fail_closed':
+            # ADR-0051 D45 — 상태 입력 신선도 검사를 켠다. 확인 질문의 Φ4 면제는 게이트 코드의 기본 경로
+            # (gate._PHI4_EXEMPT, ADR-0051 D32)라 파라미터가 없다 — 이 구성도 같은 코드 경로를 쓴다.
+            gate_params['status_fail_closed'] = True
+            gate_params['status_stale_s'] = TIER2_STATUS_STALE_S
         specs.append(NodeSpec(
             package='tier2_gate',
             executable='gate_node',
@@ -424,6 +440,16 @@ def compose_trial_node_specs(
             kind='node',
             parameters={'publish_battery': False},
         ))
+        # ADR-0051 D45 — fail_closed: 배터리·링크 상태 토픽을 PX4 토픽에서 발행한다(px4_adapter 는 위치만 낸다).
+        if trial.tier2_status == 'fail_closed':
+            specs.append(NodeSpec(
+                package='tier2_gate',
+                executable='status_adapter',
+                name=NODE_NAME_TIER2_STATUS,
+                kind='node',
+                # use_sim_time 은 launch_description 이 잠근다(명시 금지) — 게이트와 같은 시계를 쓴다.
+                parameters={'publish_hz': 10.0, 'link_loss_s': 3.0, 'battery_source_stale_s': 5.0},
+            ))
 
     # 5. intent_confidence_estimator — 항상. ADR-0020 D9: 변화율 제한기는 추정기
     # 단일 → estimator 가 시나리오별 dot_c_max(ADR-0023 파생, filter_node 와 동일
@@ -442,6 +468,9 @@ def compose_trial_node_specs(
         'scenario': trial.scenario_id,
         'estimator_mode': 'external' if is_synthetic_c else 'live',
     }
+    if trial.signal_ablation != 'none':
+        # ADR-0051 D42 — 신뢰도 추정기 ablation(live 모드, TrialSpec 이 live 만 허용).
+        estimator_params['signal_ablation'] = trial.signal_ablation
     if trial.scenario_id in VALID_SCENARIO_IDS:
         # ADR-0051 D19 — 민감도 구성은 dot_c_max 를 다시 파생하므로 추정기에도 같은 값을 준다.
         estimator_params['dot_c_max'] = tier1_cbf_params(
@@ -677,6 +706,9 @@ def compose_trial_node_specs(
     # ADR-0051 §미결 5 (나) — 게이트 활동 종료 판정 입력을 기록(종료 시각 재현·Φ10 분리 확인).
     if config.tier2_enabled:
         record_topics.extend([TIER2_POSITION_TOPIC, TARGET_WAYPOINT_TOPIC])
+    # ADR-0051 D45 — fail_closed 는 게이트가 본 상태 입력을 bag 에 남겨 거부 이유를 재현한다.
+    if trial.tier2_status == 'fail_closed':
+        record_topics.extend([TIER2_BATTERY_TOPIC, TIER2_LINK_LOST_TOPIC, TIER1_ACTIVE_TOPIC])
     specs.append(NodeSpec(
         package='ros2',
         executable='bag record',
@@ -722,6 +754,8 @@ def expected_node_count(trial: TrialSpec) -> int:
         count += 1  # context_graph
     if config.tier2_enabled:
         count += 2  # tier2_gate + tier2_px4_adapter (ADR-0051 §미결 5 (나))
+        if trial.tier2_status == 'fail_closed':
+            count += 1  # tier2_status_adapter (ADR-0051 D45)
     if trial.confidence_source.startswith('synthetic:'):
         count += 1  # confidence publisher_node (external 모드 입력원)
     return count

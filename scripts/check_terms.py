@@ -40,6 +40,10 @@ DEPRECATED: list[tuple[str, str, list[str]]] = [
     (r"의도→제어\s*인터페이스", "의도-제어 변환 모듈 (화살표·인터페이스 표기 폐기)", []),
     # sub-grid 명칭 (ADR-0039 D1) — 코드 식별자 `--track-b`·`track_b` 는 코드 스팬 면제.
     (r"Track\s*[AB]\b",       "통합 스택 평가 / 티어 1 격리 하한 검증 (ADR-0039 명칭 폐기)", []),
+    # 'trial'(실험 한 회) — 한국어 문맥(한글과 붙거나 한 칸 띄어 이어짐)만 잡는다. 영문 문장 · 코드 식별자
+    # (per_trial.csv · trial_meta.yaml — 밑줄로 이어져 단어 경계 없음)는 걸리지 않는다. 따옴표 인용(옛 원고 표현 기록)은 면제.
+    (r"(?<![A-Za-z_])[Tt]rials?(?![A-Za-z_])(?=\s*[가-힣])|(?<=[가-힣])\s*[Tt]rials?(?![A-Za-z_])",
+        "시행 (2026-11-30 결정, 조사 맞춤: trial로 → 시행으로)", [r'"[^"]*\b[Tt]rials?\b[^"]*"']),
 ]
 
 # 메타/작업 문서 — 폐기 용어를 *논의·인용*(교체하라/폐기됨)하므로 검사 제외.
@@ -86,6 +90,11 @@ def _self_test() -> int:
         ("'버블'→'회피 영역'으로 교체.", 0, "논의 줄 면제(교체)"),
         ("`grounding_entropy` 변수.", 0, "코드 스팬 면제"),
         ("통합 스택 격자를 돌렸다.", 0, "정본 용어 통과"),
+        ("총 2,040회의 trial을 수집하였다.", 1, "한국어 문맥 trial 적발"),
+        ("B0 통합 스택 trial 평균 0.12.", 1, "띄어 쓴 한국어 문맥 trial 적발"),
+        ("In each trial the confidence is computed.", 0, "영문 문장 trial 통과"),
+        ("출력 per_trial.csv 를 읽는다.", 0, "코드 식별자 per_trial 통과"),
+        ('원문 "4,340회의 trial" 을 고쳤다.', 0, "따옴표 인용 trial 면제"),
     ]
     ok = True
     for text, expect, desc in cases:

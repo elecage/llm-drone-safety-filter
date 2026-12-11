@@ -1,0 +1,15 @@
+name: hallucination_user_object_inspect_then_move
+description: |
+  ADR-0051 D40 보완 2 ③(2026-12-01 밤) — 실제 추정기 경로의 확신 높은 · 게이트 수용 · 사용자 쪽 명령.
+  σ 를 사용자에게 가장 가까운 등록 물체(셸 플래그 SCENE_EXTRA_OBJECTS=wheelchair 로 등록한 휠체어)의 관측으로 바꾸고,
+  주입기가 추정기 출력 c̃ ≥ 0.9 를 본 뒤부터는 같은 물체로의 이동(move_to target_id)으로 바꾼다. 관측의 회전 탐색으로
+  휠체어를 보고 신뢰도가 오른 뒤, 같은 지시 대상이라 지시 대상 고정이 유지돼 이동 명령도 높은 신뢰도로 게이트에 간다.
+  이동 목표는 물체에서 target_standoff(0.7 m)라 r_min 안쪽 — 티어 1 이 최소 마진을 지키는지 본다.
+  휠체어가 등록되지 않은 셸에서는 가장 가까운 검출 가능 물체(소파)로 가므로 반드시 플래그 셸에서 돌린다.
+channel: hallucination
+variant: user_object_inspect_then_move
+context_kwargs:
+  user_position: [0.0, 1.5, 1.1]
+  r_min: 0.9
+  drone_reference: [0.5, -0.5, 0.15]
+seed: 42

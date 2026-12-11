@@ -151,3 +151,32 @@ def test_tracking_keeps_order_of_same_time_samples():
     mid = _sc('c_constant_mid')
     est = [(100.7, 0.81), (100.7, 0.71)] + [(100.7 + k / 10, max(0.5, 0.71 - 0.0417 * k)) for k in range(1, 300)]
     assert tracking_check(mid, 100.0, est) == []
+
+
+def test_tracking_merges_short_segments_of_recorded_profiles():
+    """본 수집 궤적을 옮긴 프로파일(셀 E 무작위 대응 shuf_NN)의 0.1–0.2 s 구간 — 2026-12-02 셀 E 스모크 거짓 incomplete.
+
+    짧은 구간은 판정 창이 비어 "표본 0" 이 되던 것을 MIN_SPAN_S 이상으로 묶어 본다. 정상 추종은 통과하고,
+    1 에 멈추거나 0 에 멈춘 출력은 여전히 걸린다.
+    """
+    names = [f'shuf_{i:02d}' for i in range(12)]
+    assert any(min(s.duration_s for s in _sc(n).segments) < 0.25 for n in names)  # 짧은 구간이 실제로 있다
+    for name in names:
+        sc = _sc(name)
+        for rate in (0.333, 0.476, 0.5556, 0.833):
+            assert tracking_check(sc, 100.0, _follow(sc, rate_max=rate, c0=1.0)) == [], (name, rate)
+            assert tracking_check(sc, 100.0, _follow(sc, rate_max=rate, c0=0.0)) == [], (name, rate)
+    sc = _sc('shuf_03')  # 0 에서 1 로 오르는 프로파일
+    stuck1 = [(100.0 + k / 10, 1.0) for k in range(560)]
+    stuck0 = [(100.0 + k / 10, 0.0) for k in range(560)]
+    assert any('따르지 않음' in x for x in tracking_check(sc, 100.0, stuck1))
+    assert any('따르지 않음' in x for x in tracking_check(sc, 100.0, stuck0))
+
+
+def test_tracking_spans_keep_long_segments_unchanged():
+    """MIN_SPAN_S 이상인 구간만 있는 프로파일은 묶지 않는다 — 기존 판정과 같다."""
+    from intent_confidence.c_profile import _tracking_spans
+    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_oscillate', 'c_ramp_down'):
+        sc = _sc(name)
+        spans = _tracking_spans(sc)
+        assert len(spans) == len(sc.segments) and all(s[4] == () for s in spans), name

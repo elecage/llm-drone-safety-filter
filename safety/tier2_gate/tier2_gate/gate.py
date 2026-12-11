@@ -25,7 +25,7 @@ from tier2_gate.catalog import (
     validate_command,
 )
 from tier2_gate.contradicts import Activity, contradicts
-from tier2_gate.specs import GateState
+from tier2_gate.specs import GateState, status_note
 from tier2_gate.specs import violations as spec_violations
 from tier2_gate.thresholds import Thresholds
 
@@ -123,9 +123,13 @@ def gate(
         sigma, theta, geofence=geofence, state=state, thresholds=thresholds
     )
     if vs:
-        return DecisionResult(
-            Decision.REJECT, f'spec violation: {",".join(vs)}', tuple(vs)
-        )
+        # ADR-0051 D45 — fail-closed 로 거부된 경우 이유에 상태 신선도를 붙인다('battery status missing' 등).
+        # 상태 신선도 검사가 꺼져 있으면 note 는 빈 문자열이라 종전 이유 문자열과 같다.
+        note = status_note(state)
+        reason = f'spec violation: {",".join(vs)}'
+        if note:
+            reason += f' ({note})'
+        return DecisionResult(Decision.REJECT, reason, tuple(vs))
 
     # Case 4 — Φ_10 contradicts (위반 시 *confirm*, 비대칭 처분).
     if contradicts(

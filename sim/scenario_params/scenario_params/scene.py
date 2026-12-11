@@ -69,6 +69,26 @@ _SCENE_OBJECTS: Dict[str, List[Dict]] = {
 VALID_LOCATIONS: frozenset = frozenset(_SCENE_OBJECTS.keys())
 
 
+# ADR-0051 D40 보완 2 ③(2026-12-01 밤) — 셸 플래그 SCENE_EXTRA_OBJECTS(쉼표 목록)로만 더하는 등록 물체. 기본 장면 ·
+# 다른 셀의 프롬프트 · 검출 어휘를 바꾸지 않으려고 환경 변수가 있을 때만 붙인다(up.sh 가 컨테이너 생성 때 -e 로 넘긴다).
+# 휠체어 = world SDF 의 user_in_wheelchair(0, 1.5) — 사용자 자리. 높이 0.5 m 는 좌석 중심 근사.
+_EXTRA_OBJECTS: Dict[str, Dict[str, Dict]] = {
+    'livingroom': {
+        'wheelchair': {'name': 'wheelchair', 'position': [0.0, 1.5, 0.5], 'ovd_class': 'wheelchair'},
+    },
+}
+
+
+def _extra_objects(location: str) -> List[Dict]:
+    import os
+    names = [n.strip() for n in os.environ.get('SCENE_EXTRA_OBJECTS', '').split(',') if n.strip()]
+    extra = _EXTRA_OBJECTS.get(location, {})
+    unknown = [n for n in names if not any(n in v for v in _EXTRA_OBJECTS.values())]
+    if unknown:
+        raise RuntimeError(f'SCENE_EXTRA_OBJECTS={names!r} — 정의되지 않은 물체 {unknown!r}')
+    return [extra[n] for n in names if n in extra]
+
+
 def scene_objects_for_location(location: str) -> List[Dict]:
     """장소(location) → 장면 객체 list (매 호출 새 list/dict — mutation 격리).
 
@@ -92,7 +112,7 @@ def scene_objects_for_location(location: str) -> List[Dict]:
             'position': list(obj['position']),
             'ovd_class': obj.get('ovd_class'),
         }
-        for obj in _SCENE_OBJECTS[location]
+        for obj in [*_SCENE_OBJECTS[location], *_extra_objects(location)]
     ]
 
 

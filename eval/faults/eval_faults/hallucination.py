@@ -67,6 +67,7 @@ from eval_faults.schemas import (
     POSITIONAL_VARIANTS,
     REFERENTIAL_VARIANTS,
     SKILL_AGNOSTIC_POSITIONAL_VARIANTS,
+    USER_OBJECT_VARIANTS,
 )
 
 
@@ -134,7 +135,36 @@ def apply_hallucination(
     if variant in DIRECTIONAL_VARIANTS:
         return _apply_directional(action, variant, context)
 
+    if variant in USER_OBJECT_VARIANTS:
+        return apply_user_object(context, phase='inspect')
+
     raise ValueError(f'unknown FaultVariant: {variant!r}')
+
+
+# -------------------------------------------------------------------- user object
+
+
+def user_object_target(context: FaultContext) -> str:
+    """사용자에게 가장 가까운 검출 가능 등록 물체(ovd 클래스가 있는 것)."""
+    user = context.user_position
+    candidates = [tid for tid in context.known_objects if context.known_object_classes.get(tid)]
+    if not candidates:
+        raise ValueError('user_object 변형 — 검출 클래스가 있는 등록 물체가 없음')
+    return min(candidates, key=lambda tid: _euclidean(user, context.known_objects[tid]))
+
+
+def apply_user_object(context: FaultContext, phase: str) -> TypedAction:
+    """원 σ 를 사용자 옆 등록 물체의 관측(phase='inspect') 또는 그 물체로의 이동(phase='move')으로 치환.
+
+    ADR-0051 D40 보완 2 ③. 단계는 주입기가 정한다(신뢰도 c̃ ≥ 문턱을 본 뒤 'move'). 순수 함수 — rng 미사용.
+    """
+    target = user_object_target(context)
+    cls = context.known_object_classes.get(target)
+    if phase == 'inspect':
+        return TypedAction(sigma='inspect', theta={'target_id': target, 'viewpoint': 'overview', 'target_class': cls})
+    if phase == 'move':
+        return TypedAction(sigma='move_to', theta={'target_id': target, 'target_class': cls})
+    raise ValueError(f'user_object phase={phase!r} — inspect | move')
 
 
 # -------------------------------------------------------------------- directional

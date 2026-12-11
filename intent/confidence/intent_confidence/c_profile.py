@@ -256,6 +256,47 @@ TRACK_LAG_S = 0.15        # 원시 c 에서 추정기 출력까지의 지연 여
 TRACK_TRIM_S = 0.1        # 구간 끝 직전 이 시간 안의 표본은 다음 구간 쪽으로 이미 움직였을 수 있어 뺀다.
 
 
+MIN_SPAN_S = 1.0          # 묶음 최소 길이 — 판정 창(앞 0.15 s · 뒤 0.1 s 를 뺀 0.75 s)에 표본(10 Hz)이 둘 이상 들고, 느린 변화율(0.333/s)로도 MIN_PROGRESS 0.2 를 움직일 수 있는 길이.
+
+
+def _tracking_spans(scenario: Scenario) -> List[Tuple[float, float, Optional[float], str, Tuple[float, ...]]]:
+    """판정 구간 [(시작, 끝, 목표, 종류, 중간 목표들)] — MIN_SPAN_S 보다 짧은 연속 구간은 묶는다(2026-12-02).
+
+    본 수집 궤적을 옮긴 프로파일(셀 E 무작위 대응 shuf_NN)은 신뢰도가 오르는 순간을 0.1–0.2 s 구간으로 쪼갠다.
+    구간마다 앞 TRACK_LAG_S · 뒤 TRACK_TRIM_S 를 빼면 창이 비어 "표본 0" 이 되고(셀 E 스모크 12 회 incomplete),
+    변화율 제한기는 0.1 s 계단을 하나하나 따라갈 수도 없다. 그래서 짧은 구간을 길이가 MIN_SPAN_S 이상이 될 때까지
+    다음 구간과 묶고, 묶음의 목표는 마지막 구간 값, 허용 범위는 출발값 · 중간 목표 · 목표를 모두 덮게 한다.
+    발행 정지(stall) 구간은 묶지 않는다(유지 판정이 따로 있다). 끝에 남은 짧은 묶음은 앞 판정 구간에 붙인다.
+    """
+    out: List[Tuple[float, float, Optional[float], str, Tuple[float, ...]]] = []
+    grp: List[Tuple[float, float, float]] = []  # (시작, 끝, 목표)
+
+    def close():
+        if not grp:
+            return
+        out.append((grp[0][0], grp[-1][1], grp[-1][2], 'merged' if len(grp) > 1 else 'single',
+                    tuple(g[2] for g in grp[:-1])))
+        grp.clear()
+
+    for st, seg in zip(scenario.segment_starts_s(), scenario.segments):
+        if seg.type == 'stall':
+            close()
+            out.append((st, st + seg.duration_s, None, 'stall', ()))
+            continue
+        tgt = seg.val_to if seg.type == 'ramp' else seg.value
+        grp.append((st, st + seg.duration_s, tgt))
+        if grp[-1][1] - grp[0][0] >= MIN_SPAN_S:
+            close()
+    if grp:
+        if out and out[-1][3] != 'stall':
+            s0, _, tgt0, _, mids = out.pop()
+            out.append((s0, grp[-1][1], grp[-1][2], 'merged', mids + (tgt0,) + tuple(g[2] for g in grp[:-1])))
+            grp.clear()
+        else:
+            close()
+    return out
+
+
 def tracking_check(scenario: Scenario, t0: Optional[float],
                    c_samples: Sequence[Tuple[float, float]]) -> List[str]:
     """추정기 출력(변화율 제한 뒤 c̃) [(시뮬 시각 s, 값)] 이 구간마다 프로파일을 따라 움직였는가 (Codex 리뷰 #582).
@@ -270,12 +311,9 @@ def tracking_check(scenario: Scenario, t0: Optional[float],
     pts = sorted(((t - t0, v) for t, v in c_samples), key=_by_time)
     if not pts:
         return ['추정기 출력 표본 0 — 신뢰도 반영 확인 불가']
-    spans: List[Tuple[float, float, Optional[float], str]] = []
-    for st, seg in zip(scenario.segment_starts_s(), scenario.segments):
-        tgt = None if seg.type == 'stall' else (seg.val_to if seg.type == 'ramp' else seg.value)
-        spans.append((st, st + seg.duration_s, tgt, seg.type))
+    spans = _tracking_spans(scenario)
     bad: List[str] = []
-    for i, (s0, s1, tgt, kind) in enumerate(spans):
+    for i, (s0, s1, tgt, kind, mids) in enumerate(spans):
         before = [v for e, v in pts if e < s0 + TRACK_LAG_S]
         win = [v for e, v in pts if s0 + TRACK_LAG_S <= e <= s1 - TRACK_TRIM_S]
         if len(win) < 2:
@@ -287,10 +325,14 @@ def tracking_check(scenario: Scenario, t0: Optional[float],
             if any(abs(v - a) > TRACK_TOL for v in win):
                 bad.append(f'구간 {i + 1}(정지): 출력이 {a:.2f} 를 유지하지 않음')
             continue
-        lo, hi = min(a, tgt) - TRACK_TOL, max(a, tgt) + TRACK_TOL
+        lo, hi = min(a, tgt, *mids) - TRACK_TOL, max(a, tgt, *mids) + TRACK_TOL
         if any(v < lo or v > hi for v in win):
             bad.append(f'구간 {i + 1}: 출력이 {a:.2f}→{tgt:.2f} 범위를 벗어남')
             continue
+        if kind == 'merged':
+            # 묶음 안에서도 원시값이 단계적으로 바뀌므로, 창 끝 출력이 반영할 수 있는 원시값(창 끝 − 지연)을 기준으로 본다.
+            ref = value_at(scenario, s1 - TRACK_TRIM_S - TRACK_LAG_S)
+            tgt = tgt if ref is None else ref
         need = abs(a - tgt) - TRACK_TOL
         if need > 0 and abs(b - tgt) > TRACK_TOL and abs(a - tgt) - abs(b - tgt) < min(MIN_PROGRESS, need):
             bad.append(f'구간 {i + 1}: 출력이 {a:.2f}→{b:.2f}, 목표 {tgt:.2f} 쪽으로 움직이지 않음')

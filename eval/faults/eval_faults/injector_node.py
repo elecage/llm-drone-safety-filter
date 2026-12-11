@@ -72,7 +72,7 @@ from eval_faults.fault_scenario import (
     build_fault_context,
     load_fault_scenario,
 )
-from eval_faults.hallucination import apply_hallucination
+from eval_faults.hallucination import apply_hallucination, apply_user_object
 from eval_faults.schemas import FaultVariant
 from eval_faults.injector_helpers import (
     faulted_sigma_json,
@@ -128,6 +128,9 @@ class InjectorNode(Node):
         #   r_min: 양수면 대체, 음수(기본 -1)면 미설정.
         #   drone_reference_world: 방향 변형의 기준 드론 위치(world, 출발 지점).
         self.declare_parameter('scene_objects_json', '')
+        # ADR-0051 D40 보완 2 ③ — user_object 변형의 이동 전환 문턱과 신뢰도 토픽(추정기 출력 c̃).
+        self.declare_parameter('user_object_c_threshold', 0.9)
+        self.declare_parameter('confidence_topic', '/intent/grounding_confidence')
         self.declare_parameter('r_min', -1.0)
         self.declare_parameter(
             'drone_reference_world', [],
@@ -256,6 +259,18 @@ class InjectorNode(Node):
         self._sub_sigma = self.create_subscription(
             String, in_topic, self._on_sigma_raw, 10,
         )
+        # ADR-0051 D40 보완 2 ③ — 사용자 옆 물체: 추정기 출력 c̃ 가 문턱 이상인 것을 본 뒤부터 이동으로 바꾼다.
+        self._c_high = False
+        if self.variant == FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE:
+            from std_msgs.msg import Float32
+            self._c_threshold = float(self.get_parameter('user_object_c_threshold').value)
+            self.create_subscription(Float32, str(self.get_parameter('confidence_topic').value), self._on_conf, 10)
+            self.get_logger().info(f'user_object 변형 — c̃ ≥ {self._c_threshold} 를 본 뒤 관측 → 이동')
+
+    def _on_conf(self, msg) -> None:
+        if not self._c_high and float(msg.data) >= self._c_threshold:
+            self._c_high = True
+            self.get_logger().info(f'user_object 변형 — c̃ {float(msg.data):.3f} ≥ 문턱, 다음 σ 부터 이동')
 
     def _on_sigma_raw(self, msg: String) -> None:
         # PR #106 review C-3 — specific exception catch (broad Exception 측
@@ -268,9 +283,12 @@ class InjectorNode(Node):
             return
         try:
             action = typed_action_from_json(msg.data)
-            faulted = apply_hallucination(
-                action, self.variant, self._fault_context, self.rng,
-            )
+            if self.variant == FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE:
+                faulted = apply_user_object(self._fault_context, 'move' if self._c_high else 'inspect')
+            else:
+                faulted = apply_hallucination(
+                    action, self.variant, self._fault_context, self.rng,
+                )
             # σ 외 필드(c·signals 등)는 보존 — 종전 sigma/theta 만 재직렬화해 추정기가
             # 환각 시행에서 s2·s3 를 늘 '없음'으로 받았다(ADR-0051 결함 채널 정합 점검).
             self._pub_sigma.publish(

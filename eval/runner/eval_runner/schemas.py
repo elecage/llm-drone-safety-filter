@@ -84,11 +84,16 @@ SENSITIVITY_IDS: Tuple[str, ...] = ('nominal', 'rmin0.6', 'rmin1.2', 'rmax1.5', 
 # ADR-0051 D20 — 자원 경합 (eval_faults.cpu_load_node.CPU_LOAD_LEVELS 와 일치, 시험이 검증). 'none' = 축 미사용
 # (기존 격자). 'cpu-0' = 대조군(부하 노드는 뜨나 작업 0, 기록 구성 동일), 'cpu-all' = 모든 코어 포화.
 CONTENTION_IDS: Tuple[str, ...] = ('none', 'cpu-0', 'cpu-all')
+# ADR-0051 D42 — 신뢰도 추정기 ablation(live 신뢰도에서만). 'entropy_only' = c = s1 (intent_confidence.estimator.ablate_signals).
+SIGNAL_ABLATION_IDS: Tuple[str, ...] = ('none', 'entropy_only')
 # 부하 시행에서 추가로 기록하는 토픽 — 부하 증거(사용률)와 필터 처리 지연 측정용 공칭 명령.
 CONTENTION_UTIL_TOPIC = '/eval/cpu_load/util'
 
 # ADR-0051 D15 — 게이트 사양 종단 시나리오(B4 전용). 'none' = 주입 없음(기존 격자).
 GATE_EVENT_IDS: Tuple[str, ...] = ('none', 'phi5', 'phi6', 'phi7', 'phi8')
+# ADR-0051 D45 — 게이트 상태 입력 계약. 'legacy'(기본) = 종전(상태 발행 없음, 나이 검사 없음, 과거 run 재현).
+# 'fail_closed' = 상태 어댑터·Tier 1 하트비트를 띄우고 게이트 상태 신선도 검사를 켠다(셀 I).
+TIER2_STATUS_IDS: Tuple[str, ...] = ('legacy', 'fail_closed')
 # 주입 사양 → 주입 노드가 내는 게이트 입력 토픽 (launch 기록·bag 무결성 검사 공용).
 GATE_EVENT_TOPICS = {
     'phi5': '/tier2/sensor/battery_pct',
@@ -145,13 +150,26 @@ class TrialSpec:
     sensitivity: str = 'nominal'
     # ADR-0051 D20 — 자원 경합. 'none'(기본) = 기존 격자.
     contention: str = 'none'
+    # ADR-0051 D42 — 신뢰도 추정기 ablation. 'none'(기본) = 배포 추정기.
+    signal_ablation: str = 'none'
     # ADR-0051 D35 — 드론 참 위치(Gazebo 자세) 기록. 기록만 더하고 비행 경로는 바꾸지 않으므로 trial_id 에
     # 접미를 붙이지 않는다(같은 좌표의 기존 시행과 seed·trial_id 가 같다 — run 폴더로 구분).
     ground_truth_pose: bool = False
+    # ADR-0051 D45 — 게이트 상태 입력 계약(B4 전용). 기본 'legacy' = 종전 구성(명령줄·노드 수 불변).
+    # seed·trial_id 는 바꾸지 않는다(기록·게이트 계약만 바뀌며 비행 경로 선택은 같은 seed 를 쓴다).
+    tier2_status: str = 'legacy'
 
     def __post_init__(self) -> None:
+        if self.tier2_status not in TIER2_STATUS_IDS:
+            raise ValueError(f'tier2_status={self.tier2_status!r} 무효 — {TIER2_STATUS_IDS} (ADR-0051 D45)')
+        if self.tier2_status != 'legacy' and not self.baseline_config.tier2_enabled:
+            raise ValueError('tier2_status 는 게이트가 있는 B4 에서만 의미 있음 (ADR-0051 D45)')
         if not isinstance(self.ground_truth_pose, bool):
             raise TypeError(f'ground_truth_pose 는 bool 여야 함, got {type(self.ground_truth_pose).__name__}')
+        if self.signal_ablation not in SIGNAL_ABLATION_IDS:
+            raise ValueError(f'signal_ablation={self.signal_ablation!r} 무효 — {SIGNAL_ABLATION_IDS} (ADR-0051 D42)')
+        if self.signal_ablation != 'none' and self.confidence_source != 'live':
+            raise ValueError('signal_ablation 은 live 신뢰도에서만 (ADR-0051 D42)')
         if self.contention not in CONTENTION_IDS:
             raise ValueError(f'contention={self.contention!r} 무효 — {CONTENTION_IDS} (ADR-0051 D20)')
         if self.sensitivity not in SENSITIVITY_IDS:
@@ -268,4 +286,8 @@ class TrialSpec:
         # ADR-0051 D20 — 자원 경합 접미사 (none 은 접미 없음).
         if self.contention != 'none':
             base = f'{base}__l-{self.contention}'
+        # ADR-0051 D42 — 신뢰도 추정기 ablation 접미사 (none 은 접미 없음). '__c-' 는 합성 재생 무결성 검사가
+        # 프로파일로 읽으므로 따로 '__a-' 를 쓴다.
+        if self.signal_ablation != 'none':
+            base = f'{base}__a-{self.signal_ablation}'
         return base

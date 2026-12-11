@@ -27,6 +27,7 @@ setup(
         'console_scripts': [
             'gate_node = tier2_gate.gate_node:main',
             'px4_adapter = tier2_gate.px4_adapter_node:main',
+            'status_adapter = tier2_gate.status_adapter_node:main',
             'dispatch_to_tier1 = tier2_gate.dispatch_to_tier1_node:main',
             'spec_replay = tier2_gate.spec_replay_node:main',
         ],

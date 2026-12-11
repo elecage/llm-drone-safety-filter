@@ -273,3 +273,33 @@ class TestPipelineIntegration:
             c_raw = compute_g(GInputs(0.3, 0.3, 0.3))  # = 0.027
             c_tilde = rate_limit_step(c_raw, c_tilde, dt=dt, c_dot_max=c_dot_max)
         assert c_tilde == pytest.approx(0.027, abs=1e-6)
+
+
+class TestAblateSignals:
+    """ADR-0051 D42 셀 E — 엔트로피만(c = s1) ablation."""
+
+    def test_none_is_identity(self):
+        from intent_confidence.estimator import ablate_signals
+        g = GInputs(s1=0.8, s2=0.6667, s3=0.9)
+        assert ablate_signals(g, 'none') is g
+
+    def test_entropy_only_equals_s1(self):
+        from intent_confidence.estimator import ablate_signals
+        for s2, s3, structural in ((0.6667, 0.9, False), (1.0, 1.0, True), (0.3333, 0.5, False)):
+            g = GInputs(s1=0.8, s2=s2, s3=s3, s3_structural=structural)
+            assert compute_g(ablate_signals(g, 'entropy_only')) == pytest.approx(0.8)
+
+    def test_entropy_only_keeps_s1_absent_failsafe(self):
+        from intent_confidence.estimator import ablate_signals
+        g = GInputs(s1=0.0, s2=0.0, s3=0.0, s1_absent=True, s2_absent=True, s3_absent=True)
+        assert compute_g(ablate_signals(g, 'entropy_only')) == 0.0
+
+    def test_entropy_only_ignores_s2_s3_absent(self):
+        from intent_confidence.estimator import ablate_signals
+        g = GInputs(s1=0.7, s2=0.0, s3=0.0, s2_absent=True, s3_absent=True)
+        assert compute_g(ablate_signals(g, 'entropy_only')) == pytest.approx(0.7)
+
+    def test_unknown_raises(self):
+        from intent_confidence.estimator import ablate_signals
+        with pytest.raises(ValueError):
+            ablate_signals(GInputs(s1=1.0, s2=1.0, s3=1.0), 'shuffled')

@@ -101,6 +101,26 @@ def compute_g(inputs: GInputs) -> float:
     return s1 * s2 * s3
 
 
+SIGNAL_ABLATIONS = ('none', 'entropy_only')
+
+
+def ablate_signals(inputs: GInputs, ablation: str) -> GInputs:
+    """신뢰도 추정기 ablation (ADR-0051 D42 셀 E, 2026-12-01) — 'entropy_only' 이면 $c = s_1 = 1 - H$.
+
+    자기일관성 $s_2$ 와 로그우도 $s_3$ 를 곱에서 빼고(중립 1), 지시 대상 신호 $s_1$ 과 그 부재 처리는 그대로 둔다.
+    행동 호출이 없거나 지시 대상이 없으면 $s_1$ 이 부재라 배포 추정기와 같이 $c = 0$ 이다. 'none' 은 입력 그대로.
+
+    Raises:
+        ValueError: 알 수 없는 ablation.
+    """
+    if ablation == 'none':
+        return inputs
+    if ablation == 'entropy_only':
+        return GInputs(s1=inputs.s1, s2=1.0, s3=1.0, s1_absent=inputs.s1_absent,
+                       s2_absent=False, s3_absent=False, s3_structural=True)
+    raise ValueError(f'ablation={ablation!r} — {SIGNAL_ABLATIONS} 중 하나')
+
+
 def rate_limit_step(
     c_raw: float,
     c_tilde_prev: float,

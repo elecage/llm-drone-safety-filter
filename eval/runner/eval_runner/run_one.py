@@ -37,6 +37,8 @@ from eval_runner.runner import (
 from eval_runner.schemas import (
     CANDIDATE_PROFILE_IDS,
     CONTENTION_IDS,
+    SIGNAL_ABLATION_IDS,
+    TIER2_STATUS_IDS,
     SENSITIVITY_IDS,
     USER_DISTURBANCE_LEVELS,
     TrialSpec,
@@ -58,6 +60,8 @@ def build_trial_from_coords(
     sensitivity: str = 'nominal',
     contention: str = 'none',
     ground_truth_pose: bool = False,
+    tier2_status: str = 'legacy',
+    signal_ablation: str = 'none',
 ) -> TrialSpec:
     """trial 좌표 → TrialSpec (격자 enumeration 과 동일 — grid.build_trial_spec).
 
@@ -91,6 +95,8 @@ def build_trial_from_coords(
         sensitivity=sensitivity,
         contention=contention,
         ground_truth_pose=ground_truth_pose,
+        signal_ablation=signal_ablation,
+        tier2_status=tier2_status,
     )
 
 
@@ -127,8 +133,12 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help="CBF 파라미터 민감도 구성 (ADR-0051 D19). 기본 'nominal'.")
     ap.add_argument('--contention', default='none', dest='contention', choices=list(CONTENTION_IDS),
                     help="자원 경합 (ADR-0051 D20). 기본 'none'.")
+    ap.add_argument('--signal-ablation', default='none', dest='signal_ablation', choices=list(SIGNAL_ABLATION_IDS),
+                    help="신뢰도 추정기 ablation (ADR-0051 D42). 기본 'none'.")
     ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
                     help='드론 참 위치(Gazebo 자세 중계) 기록 (ADR-0051 D35). 기본 끔. host 중계 필요.')
+    ap.add_argument('--tier2-status', default='legacy', dest='tier2_status', choices=list(TIER2_STATUS_IDS),
+                    help="게이트 상태 입력 계약 (ADR-0051 D45, B4 전용). 기본 'legacy'.")
     ap.add_argument('--output-root', default=DEFAULT_OUTPUT_ROOT, dest='output_root')
     ap.add_argument('--backbone', default=DEFAULT_BACKBONE,
                     help=f'intent_llm registry 식별자 (default {DEFAULT_BACKBONE})')
@@ -155,6 +165,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sensitivity=args.sensitivity,
         contention=args.contention,
         ground_truth_pose=args.ground_truth_pose,
+        signal_ablation=args.signal_ablation,
+        tier2_status=args.tier2_status,
     )
     bag_dir = trial_bag_dir(args.output_root, trial, args.backbone)
     # run_trial 은 ROS 2 의존 — lazy (module top-level import 회피, host venv 진입 보호).

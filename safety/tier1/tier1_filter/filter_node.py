@@ -70,7 +70,7 @@ from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReli
 
 from geometry_msgs.msg import PointStamped, PoseStamped, TwistStamped
 from px4_msgs.msg import VehicleLocalPosition
-from std_msgs.msg import Float32
+from std_msgs.msg import Bool, Float32
 
 from tier1_filter.cbf_qp import (
     cbf_qp_velocity_modulated,
@@ -181,6 +181,11 @@ class Tier1FilterNode(Node):
         # 신뢰도 입력 토픽 (B2 전용).
         self.declare_parameter('grounding_confidence_topic',
                                '/intent/grounding_confidence')
+        # ADR-0051 D45 — Tier 1 하트비트 (게이트 fail-closed 의 Φ7 입력). 기본 끔 = 종전 그래프 불변.
+        self.declare_parameter('publish_heartbeat', False)
+        self.declare_parameter('heartbeat_topic', '/tier1/state/active')
+        self.declare_parameter('heartbeat_hz', 10.0)
+        self.declare_parameter('heartbeat_stale_s', 1.0)
 
         mode_str = str(self.get_parameter('mode').value).lower()
         try:
@@ -294,6 +299,8 @@ class Tier1FilterNode(Node):
         self._t_last_c_update: Optional[float] = None  # ROS time [s] (float).
         # 사용자 위치 측정 마지막 수신 시각 (user_position_topic 설정 시에만 사용).
         self._t_last_user_update: Optional[float] = None
+        # 드론 위치 마지막 수신 시각 (ROS time [s]) — 하트비트의 입력 신선도 (ADR-0051 D45).
+        self._t_last_vlp: Optional[float] = None
 
         # --- Publishers (safe 토픽) ---
         self._pub_twist_safe = self.create_publisher(TwistStamped, self.output_twist_topic, 10)
@@ -330,6 +337,15 @@ class Tier1FilterNode(Node):
                 Float32, self.gc_topic, self._on_grounding_confidence, 10
             )
 
+        # ADR-0051 D45 — Tier 1 하트비트. 활성 판정은 _heartbeat_active() 한 곳에 둔다.
+        self._heartbeat_stale_s = float(self.get_parameter('heartbeat_stale_s').value)
+        self._pub_heartbeat = None
+        if bool(self.get_parameter('publish_heartbeat').value):
+            self._pub_heartbeat = self.create_publisher(
+                Bool, str(self.get_parameter('heartbeat_topic').value), 10)
+            hb_hz = float(self.get_parameter('heartbeat_hz').value)
+            self.create_timer(1.0 / max(hb_hz, 0.1), self._on_heartbeat_tick)
+
         # --- Startup log ---
         log_extra = ''
         if self.mode in (FilterMode.B1, FilterMode.B1_MAX):
@@ -355,6 +371,32 @@ class Tier1FilterNode(Node):
     def _on_vehicle_local_position(self, msg: VehicleLocalPosition) -> None:
         # NED → ENU: x_enu = y_ned, y_enu = x_ned, z_enu = -z_ned
         self._last_drone_pos_enu = np.array([msg.y, msg.x, -msg.z])
+        self._t_last_vlp = self.get_clock().now().nanoseconds * 1e-9
+
+    # ------------------------------------------------------------------
+    # Tier 1 하트비트 (ADR-0051 D45) — 게이트 Φ7 의 입력
+    # ------------------------------------------------------------------
+    def _heartbeat_active(self) -> bool:
+        """Tier 1 이 *안전 명령을 낼 수 있는 상태*인가.
+
+        정의: 필터 모드가 안전 필터(B1·B1_MAX·B2)이고, 드론 위치를 stale_s 이내에 받고 있으며,
+        사용자 위치 측정이 유효할 때만 True. 셋 중 하나라도 빠지면 노드가 살아 있어도 False — 이 경우
+        필터는 영속도(정지비행)로 대체하거나 nominal 을 막으므로 게이트는 dispatch 하지 않는다.
+        B0(필터 없음 · pass-through)은 안전 필터가 아니므로 항상 False. 입력 명령 토픽의 유무는 보지
+        않는다 — 명령이 없는 평상시에 하트비트가 꺼져 게이트가 막히면 안 된다.
+        """
+        if self.mode == FilterMode.B0:
+            return False
+        if self._t_last_vlp is None:
+            return False
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if now - self._t_last_vlp > self._heartbeat_stale_s:
+            return False
+        return self._user_position_ok()
+
+    def _on_heartbeat_tick(self) -> None:
+        if self._pub_heartbeat is not None:
+            self._pub_heartbeat.publish(Bool(data=bool(self._heartbeat_active())))
 
     # ------------------------------------------------------------------
     # User position callback (ADR-0051 D12) — 측정 위치 local ENU

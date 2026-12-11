@@ -26,6 +26,23 @@ from tier2_gate.specs import GateState
 from tier2_gate.thresholds import Thresholds
 
 
+def _freshness(
+    rx_at: float | None, now: float, fail_closed: bool, stale_s: float
+) -> str:
+    """상태 입력 하나의 신선도 라벨 — 'ok' | 'missing' | 'stale' (ADR-0051 D45).
+
+    fail_closed 가 False 이면 항상 'ok' (종전 동작 재현). True 이면 받은 적 없음 → 'missing',
+    마지막 수신이 stale_s 초보다 오래됨 → 'stale'.
+    """
+    if not fail_closed:
+        return 'ok'
+    if rx_at is None:
+        return 'missing'
+    if now - rx_at > stale_s:
+        return 'stale'
+    return 'ok'
+
+
 @dataclass
 class GateSession:
     """gate_node lifecycle 와 같이 살아남는 세션 누적 상태.
@@ -58,15 +75,49 @@ class GateSession:
     link_lost: bool = False
     tier1_active: bool = True
     user_confirmed: bool = False
+    # ADR-0051 D45 — 상태 입력의 마지막 수신 시각 [s] (게이트 노드의 ROS 시계). None = 받은 적 없음.
+    # fail-closed 가 켜졌을 때만 신선도 판정에 쓰인다(꺼져 있으면 무시 — 종전 동작).
+    battery_rx_at: float | None = None
+    link_rx_at: float | None = None
+    tier1_rx_at: float | None = None
+
+    # ------------------------------------------------------------------
+    # 센서 입력 수신 — 값과 수신 시각을 함께 기록 (ADR-0051 D45)
+    # ------------------------------------------------------------------
+
+    def on_battery(self, pct: float, *, now: float) -> None:
+        """배터리 잔량 [%] 수신."""
+        self.battery_pct = float(pct)
+        self.battery_rx_at = float(now)
+
+    def on_link_lost(self, lost: bool, *, now: float) -> None:
+        """링크 손실 표지 수신."""
+        self.link_lost = bool(lost)
+        self.link_rx_at = float(now)
+
+    def on_tier1(self, active: bool, *, now: float) -> None:
+        """Tier 1 활성 표지(하트비트) 수신."""
+        self.tier1_active = bool(active)
+        self.tier1_rx_at = float(now)
 
     # ------------------------------------------------------------------
     # to_gate_state — 누적 상태 → Φ 평가 입력
     # ------------------------------------------------------------------
 
-    def to_gate_state(self, *, now: float | None = None) -> GateState:
+    def to_gate_state(
+        self,
+        *,
+        now: float | None = None,
+        fail_closed: bool = False,
+        stale_s: float = 1.0,
+    ) -> GateState:
         """현재 누적 상태를 결정 함수 입력 `GateState` 로 사상.
 
         confirm_pending_elapsed_s = now - confirm_fired_at (둘 다 monotonic).
+
+        ADR-0051 D45: ``fail_closed`` 가 True 이면 상태 입력마다 신선도를 판정한다. 받은 적이 없으면
+        'missing', 마지막 수신이 ``stale_s`` 초보다 오래되었으면 'stale', 아니면 'ok'. False(기본)이면
+        모두 'ok' 로 두어 종전 결정과 같다.
         """
         now_ = now if now is not None else time.monotonic()
         elapsed: float | None = None
@@ -79,6 +130,9 @@ class GateSession:
             user_confirmed=self.user_confirmed,
             n_sc=self.n_sc,
             confirm_pending_elapsed_s=elapsed,
+            battery_status=_freshness(self.battery_rx_at, now_, fail_closed, stale_s),
+            link_status=_freshness(self.link_rx_at, now_, fail_closed, stale_s),
+            tier1_status=_freshness(self.tier1_rx_at, now_, fail_closed, stale_s),
         )
 
     # ------------------------------------------------------------------

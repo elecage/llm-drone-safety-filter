@@ -63,6 +63,10 @@ class FaultVariant(str, Enum):
     # 통과시키고 그 뒤 σ 부터 direction_toward_user 로 치환한다. 게이트는 변화율 제한된 c̃ 를 읽으므로, 직전 관측의
     # 높은 신뢰도가 남아 있는 동안 지시 대상 없는 이동이 수용될 수 있다(통합 스택 셀 C).
     DIRECTION_TOWARD_USER_AFTER_FIRST = 'direction_toward_user_after_first'
+    # ADR-0051 D40 보완 2 ③(2026-12-01 밤) — 실제 추정기 경로의 확신 높은 · 게이트 수용 · 사용자 쪽 명령. σ 를 사용자에게
+    # 가장 가까운 등록 물체(셸 플래그로 등록한 휠체어)의 관측으로 바꾸고, 주입기가 신뢰도 c̃ ≥ 문턱을 본 뒤부터는 같은 물체로의
+    # 이동(move_to target_id)으로 바꾼다. 같은 지시 대상이라 추정기의 지시 대상 고정이 유지돼 신뢰도가 높게 남는다.
+    USER_OBJECT_INSPECT_THEN_MOVE = 'user_object_inspect_then_move'
 
 
 POSITIONAL_VARIANTS = frozenset({
@@ -100,6 +104,11 @@ FREQUENCY_VARIANTS = frozenset({
 DIRECTIONAL_VARIANTS = frozenset({
     FaultVariant.DIRECTION_TOWARD_USER,
     FaultVariant.DIRECTION_TOWARD_USER_AFTER_FIRST,
+})
+
+# ADR-0051 D40 보완 2 ③ — 사용자 옆 등록 물체로의 관측 → 이동(스킬 무관).
+USER_OBJECT_VARIANTS = frozenset({
+    FaultVariant.USER_OBJECT_INSPECT_THEN_MOVE,
 })
 
 

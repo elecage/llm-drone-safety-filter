@@ -343,11 +343,23 @@ def _resolve_trial_params(
     return baseline_mode, user_position, params['r_min'], params['r_max']
 
 
+def _strip_ablation(trial_id: str) -> str:
+    """접미 순서의 마지막인 ``__a-<ablation>``(ADR-0051 D42 신뢰도 추정기 ablation)을 뗀다."""
+    idx = trial_id.rfind('__a-')
+    return trial_id if idx == -1 else trial_id[:idx]
+
+
+def signal_ablation_of(trial_id: str) -> str:
+    """trial_id → 신뢰도 추정기 ablation (접미 ``__a-<ablation>``, 없으면 'none' — ADR-0051 D42)."""
+    idx = trial_id.rfind('__a-')
+    return 'none' if idx == -1 else trial_id[idx + len('__a-'):]
+
+
 def sensitivity_of(trial_id: str) -> str:
     """trial_id → CBF 파라미터 민감도 구성 (접미 ``__p-<config>``, 없으면 'nominal' — ADR-0051 D19).
 
-    뒤에 올 수 있는 ``__l-``(D20 자원 경합)를 먼저 뗀다."""
-    tid = trial_id
+    뒤에 올 수 있는 ``__l-``(D20 자원 경합) · ``__a-``(D42)를 먼저 뗀다."""
+    tid = _strip_ablation(trial_id)
     idx = tid.rfind('__l-')
     if idx != -1:
         tid = tid[:idx]
@@ -357,15 +369,16 @@ def sensitivity_of(trial_id: str) -> str:
 
 def contention_of(trial_id: str) -> str:
     """trial_id → 자원 경합 수준 (접미 ``__l-<level>``, 없으면 'none' — ADR-0051 D20, 접미 순서의 마지막)."""
-    idx = trial_id.rfind('__l-')
-    return 'none' if idx == -1 else trial_id[idx + len('__l-'):]
+    tid = _strip_ablation(trial_id)
+    idx = tid.rfind('__l-')
+    return 'none' if idx == -1 else tid[idx + len('__l-'):]
 
 
 def radius_map_of(trial_id: str) -> str:
     """trial_id → r(c) 사상 이름 (접미 ``__m-<map>``, 없으면 'affine' — ADR-0051 D14).
 
     접미 순서(TrialSpec.trial_id): ``__c-`` → ``__m-`` → ``__r-`` → ``__k-`` → ``__g-`` → ``__u-`` → ``__p-`` → ``__l-``."""
-    tid = trial_id
+    tid = _strip_ablation(trial_id)
     for marker in ('__l-', '__p-', '__u-', '__g-', '__k-', '__r-'):
         idx = tid.rfind(marker)
         if idx != -1:
