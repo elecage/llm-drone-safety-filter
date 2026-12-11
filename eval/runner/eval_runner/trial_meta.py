@@ -122,7 +122,7 @@ def trial_meta_yaml_dict(
             f'bag_status 측 {_WRITABLE_BAG_STATUSES} — got {bag_status!r}. '
             f"'unknown' 은 read side 측 legacy 분류 전용 (write 금지)."
         )
-    return {
+    payload: Dict[str, Any] = {
         'scenario': trial.scenario_id,
         # baseline value 측 'b0' → 'B0' uppercase 변환 — TrialMetadata._ALLOWED_BASELINES
         # 정합. TrialSpec.trial_id 측 lowercase 유지 (grep-friendly 의도).
@@ -135,6 +135,14 @@ def trial_meta_yaml_dict(
         'wall_clock_s': float(wall_clock_s),
         'bag_status': bag_status,
     }
+    # ADR-0051 D47 — 발화 변형 시행만 발화 변형과 실제 발화 문장을 기록한다(기본 'none' 은 키를 더하지 않아
+    # 종전 trial_meta.yaml 과 같다). 발화 문장은 시나리오·변형에서 다시 얻을 수 있으나 기록해 두면 판독이 쉽다.
+    if trial.utterance_variant != 'none':
+        from scenario_params.params import trial_utterance  # 지연 import — 호스트 스크립트가 이 모듈만 쓸 때 보호
+
+        payload['utterance_variant'] = trial.utterance_variant
+        payload['utterance'] = trial_utterance(trial.scenario_id, trial.utterance_variant)
+    return payload
 
 
 def write_trial_meta_yaml(

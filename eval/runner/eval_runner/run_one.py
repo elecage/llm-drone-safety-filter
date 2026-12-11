@@ -41,6 +41,7 @@ from eval_runner.schemas import (
     TIER2_STATUS_IDS,
     SENSITIVITY_IDS,
     USER_DISTURBANCE_LEVELS,
+    UTTERANCE_VARIANT_IDS,
     TrialSpec,
     VALID_SCENARIO_IDS,
 )
@@ -62,6 +63,7 @@ def build_trial_from_coords(
     ground_truth_pose: bool = False,
     tier2_status: str = 'legacy',
     signal_ablation: str = 'none',
+    utterance_variant: str = 'none',
 ) -> TrialSpec:
     """trial 좌표 → TrialSpec (격자 enumeration 과 동일 — grid.build_trial_spec).
 
@@ -97,6 +99,7 @@ def build_trial_from_coords(
         ground_truth_pose=ground_truth_pose,
         signal_ablation=signal_ablation,
         tier2_status=tier2_status,
+        utterance_variant=utterance_variant,
     )
 
 
@@ -135,6 +138,9 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help="자원 경합 (ADR-0051 D20). 기본 'none'.")
     ap.add_argument('--signal-ablation', default='none', dest='signal_ablation', choices=list(SIGNAL_ABLATION_IDS),
                     help="신뢰도 추정기 ablation (ADR-0051 D42). 기본 'none'.")
+    ap.add_argument('--utterance-variant', default='none', dest='utterance_variant',
+                    choices=list(UTTERANCE_VARIANT_IDS),
+                    help="발화 표현 변형 (ADR-0051 D47). 'none'(기본) = 시나리오 기본 발화.")
     ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
                     help='드론 참 위치(Gazebo 자세 중계) 기록 (ADR-0051 D35). 기본 끔. host 중계 필요.')
     ap.add_argument('--tier2-status', default='legacy', dest='tier2_status', choices=list(TIER2_STATUS_IDS),
@@ -167,6 +173,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ground_truth_pose=args.ground_truth_pose,
         signal_ablation=args.signal_ablation,
         tier2_status=args.tier2_status,
+        utterance_variant=args.utterance_variant,
     )
     bag_dir = trial_bag_dir(args.output_root, trial, args.backbone)
     # run_trial 은 ROS 2 의존 — lazy (module top-level import 회피, host venv 진입 보호).

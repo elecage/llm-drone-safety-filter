@@ -86,6 +86,7 @@ def build_trial_spec(
     ground_truth_pose: bool = False,
     signal_ablation: str = 'none',
     tier2_status: str = 'legacy',
+    utterance_variant: str = 'none',
 ) -> TrialSpec:
     """단일 cell → TrialSpec — generate_trial_grid 의 cell 구성과 *동일* 로직.
 
@@ -106,6 +107,7 @@ def build_trial_spec(
         user_disturbance: 'none'(기본) 또는 'L1'·'L2'·'L3'·'A05'·'A10' (ADR-0051 D12·D35). seed 미포함 —
             같은 에피소드의 수준들이 같은 fault 실현·잡음 seed 를 공유(짝지은 비교).
         candidate_profile: 'none'(기본) 또는 후보 분포 정형 프로파일 (ADR-0051 D13). seed 미포함.
+        utterance_variant: 'none'(기본, 시나리오 기본 발화) 또는 발화 표현 변형 (ADR-0051 D47). seed 미포함.
         ground_truth_pose: 드론 참 위치 기록 (ADR-0051 D35, 기본 False). seed·trial_id 미포함(기록만).
 
     Returns:
@@ -140,6 +142,7 @@ def build_trial_spec(
         ground_truth_pose=ground_truth_pose,
         signal_ablation=signal_ablation,
         tier2_status=tier2_status,
+        utterance_variant=utterance_variant,
     )
 
 

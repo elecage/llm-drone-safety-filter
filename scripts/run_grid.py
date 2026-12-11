@@ -234,6 +234,10 @@ def run_one(container: str, item: dict, output_root: str, backbone: str,
     abl = item.get('signal_ablation', 'none')
     if abl != 'none':
         one += f" --signal-ablation {abl}"
+    # ADR-0051 D47 — 발화 표현 변형. 'none'(기본)이면 부착하지 않는다(명령줄 불변).
+    utt = item.get('utterance_variant', 'none')
+    if utt != 'none':
+        one += f" --utterance-variant {utt}"
     # ADR-0051 D35 — 드론 참 위치 기록. 끔(기본)이면 부착하지 않는다(명령줄 불변).
     if item.get('ground_truth_pose', False):
         one += " --ground-truth-pose"
@@ -502,6 +506,10 @@ def _build_grid_args(args: argparse.Namespace) -> List[str]:
         parts.append('--confidence-profiles ' + ' '.join(args.confidence_profiles))
     if args.user_disturbances:
         parts.append('--user-disturbance ' + ' '.join(args.user_disturbances))
+    # ADR-0051 D47 — 미지정(None)은 ['none'] 과 같다(시나리오 기본 발화). 기본이면 플래그를 붙이지 않는다.
+    utterance_variants = args.utterance_variants or ['none']
+    if utterance_variants != ['none']:
+        parts.append('--utterance-variant ' + ' '.join(utterance_variants))
     if args.candidate_profiles:
         parts.append('--candidate-profile ' + ' '.join(args.candidate_profiles))
     if args.radius_maps:
@@ -547,6 +555,12 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     help='사용자 교란 수준 축 (ADR-0051 D12 · D35, R2-15) — 격자를 수준별로 확장. '
                          '미지정=교란 없음. 예: --track-b --user-disturbance L1 L2 L3. '
                          'A05·A10 = 접근 0.05·0.10 m/s, 측정 잡음 없음(D35).')
+    ap.add_argument('--utterance-variant', nargs='+', default=None, dest='utterance_variants',
+                    choices=['none', 'rel-right', 'rel-forward'],
+                    help='발화 표현 변형 축 (ADR-0051 D47, 셀 J) — 격자를 변형별로 확장(각 cell → __v-<variant>). '
+                         "'none' = 시나리오 기본 발화. 미지정=기본 발화(현행). "
+                         '예: --scenarios S6 --baselines b2 --faults none_baseline '
+                         '--utterance-variant rel-right rel-forward.')
     ap.add_argument('--tier2-status', default='legacy', dest='tier2_status',
                     choices=['legacy', 'fail_closed'],
                     help="게이트 상태 입력 계약 (ADR-0051 D45, B4 전용). 'fail_closed' = 배터리·링크 어댑터 · "

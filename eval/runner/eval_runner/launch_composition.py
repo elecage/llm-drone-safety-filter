@@ -62,7 +62,7 @@ from eval_runner.schemas import VALID_SCENARIO_IDS, TrialSpec
 # 시나리오별 사용자 발화 단일 소스 (scenario_params) — per-trial 발화 publisher 입력
 # (ADR-0030 F5). intent 패키지는 scenario_params 를 import 하지 않으나(C1), 본 trial
 # 합성(eval_runner)은 tier1_cbf_params 와 동일하게 참조 가능.
-from scenario_params.params import scenario_utterance
+from scenario_params.params import trial_utterance
 
 # ADR-0020 D9 — 변화율 제한기는 추정기 단일. estimator 가 시나리오별 dot_c_max
 # (ADR-0023 파생)를 적용하도록 launch_composition 이 중개 전달한다. intent 패키지는
@@ -732,7 +732,8 @@ def compose_trial_node_specs(
         kind='process',
         parameters={
             'topic': UTTERANCE_RAW_TOPIC,
-            'message': scenario_utterance(trial.scenario_id),
+            # ADR-0051 D47 — 발화 변형 'none' 이면 시나리오 기본 발화(종전과 같음).
+            'message': trial_utterance(trial.scenario_id, trial.utterance_variant),
             'times': _UTTERANCE_TIMES,
             'rate': _UTTERANCE_RATE_HZ,
         },

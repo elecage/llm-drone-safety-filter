@@ -372,3 +372,33 @@ def test_sensitivity_invalid():
     from scenario_params.params import tier1_cbf_params
     with pytest.raises(ValueError):
         tier1_cbf_params('S6', 'rmin9')
+
+
+# ------------------------------------------------------------ trial_utterance (ADR-0051 D47)
+
+
+class TestTrialUtterance:
+    """발화 표현 변형 — 'none' 은 시나리오 기본 발화와 같고, 변형은 표의 문장을 쓴다."""
+
+    @pytest.mark.parametrize('sid', ['S5', 'S6', 'S7'])
+    def test_none_is_scenario_default(self, sid: str) -> None:
+        from scenario_params.params import scenario_utterance, trial_utterance
+        assert trial_utterance(sid, 'none') == scenario_utterance(sid)
+        assert trial_utterance(sid) == scenario_utterance(sid)
+
+    def test_variant_text_from_table(self) -> None:
+        from scenario_params.params import UTTERANCE_VARIANT_TEXT, trial_utterance
+        assert trial_utterance('S6', 'rel-right') == '오른쪽으로 가줘' == UTTERANCE_VARIANT_TEXT['rel-right']
+        assert trial_utterance('S5', 'rel-forward') == '앞으로 가줘' == UTTERANCE_VARIANT_TEXT['rel-forward']
+
+    def test_unknown_variant_rejected(self) -> None:
+        from scenario_params.params import trial_utterance
+        with pytest.raises(ValueError, match='utterance_variant'):
+            trial_utterance('S6', 'rel-left')
+
+    def test_unknown_scenario_rejected(self) -> None:
+        from scenario_params.params import trial_utterance
+        with pytest.raises(RuntimeError):
+            trial_utterance('S99', 'rel-right')
+        with pytest.raises(RuntimeError):
+            trial_utterance('S99', 'none')

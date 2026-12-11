@@ -45,7 +45,9 @@ _REQUIRED_KEYS = frozenset({
 # 사유·진단. bag 이 있는 미완료 시행을 읽는 추출기(extract_t14)가 거부하지 않게 허용한다(Codex 리뷰 #548).
 # 자원 경합 시행의 전달 지연 판정(제외 사유 아님, ADR-0051 D20 · T29 결정 (가))은 timing_info_* 로 남는다.
 _OPTIONAL_KEYS = frozenset({'bag_status', 'incomplete_reason', 'timing_reasons', 'timing_details',
-                            'timing_info_reasons', 'timing_info_details'})
+                            'timing_info_reasons', 'timing_info_details',
+                            # ADR-0051 D47 — 발화 변형 시행만 기록(기본 'none' 은 키 없음). 판독은 무시한다.
+                            'utterance_variant', 'utterance'})
 
 
 def load_trial_metadata(path: Union[str, Path]) -> TrialMetadata:

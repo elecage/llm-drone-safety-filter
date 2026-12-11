@@ -52,6 +52,10 @@ DEFAULT_GRID_SCENARIO_IDS: Tuple[str, ...] = ('S5', 'S6')
 # 측정 잡음 없음(따름정리 조건 안 시험). sim_user_marker.user_motion.LEVEL_SPEED_MPS 키와 일치(시험이 검증).
 USER_DISTURBANCE_LEVELS: Tuple[str, ...] = ('none', 'L1', 'L2', 'L3', 'A05', 'A10')
 
+# ADR-0051 D47 셀 J — 발화 표현 변형 축. 'none'(기본) = 시나리오 기본 발화(scenario_params._SCENARIO_UTTERANCE).
+# 문장 표는 scenario_params.params.UTTERANCE_VARIANT_TEXT 가 단일 소스이며, 이 ID 집합과 같아야 한다(test_params).
+UTTERANCE_VARIANT_IDS: Tuple[str, ...] = ('none', 'rel-right', 'rel-forward')
+
 # ADR-0051 D35 — 드론 참 위치 기록(선택, 기본 끔). host gz 자세 중계(scripts/gz_pose_relay_host.py) →
 # 컨테이너 g1_offboard.gz_pose_relay_node 가 발행하는 토픽(Gazebo world ENU, 기체 모델 원점). 켜면 bag 에 기록하고
 # 표본이 GROUND_TRUTH_POSE_MIN_COUNT 미만이면 시행을 미완료로 둔다(재실행).
@@ -139,6 +143,8 @@ class TrialSpec:
     # ADR-0051 D12 — 사용자 교란 수준. 'none'(기본, 고정 사용자 위치) 또는 'L1'·'L2'·'L3'·'A05'·'A10'(D35)
     # (user_motion_node 가 참·측정 위치 발행, tier1 은 측정 토픽 구독).
     user_disturbance: str = 'none'
+    # ADR-0051 D47 — 발화 표현 변형. 'none'(기본) = 시나리오 기본 발화. seed 미포함(교란 축과 같음).
+    utterance_variant: str = 'none'
     # ADR-0051 D13 — 후보 분포 정형 프로파일. 'none'(기본) 또는 CANDIDATE_PROFILE_IDS.
     candidate_profile: str = 'none'
     # ADR-0051 D14 — r(c) 사상과 변화율 조건. 기본(affine, shared) = 기존 격자.
@@ -190,6 +196,11 @@ class TrialSpec:
                 f'user_disturbance={self.user_disturbance!r} 무효 — '
                 f'{USER_DISTURBANCE_LEVELS} 중 하나 (ADR-0051 D12)'
             )
+        if self.utterance_variant not in UTTERANCE_VARIANT_IDS:
+            raise ValueError(
+                f'utterance_variant={self.utterance_variant!r} 무효 — '
+                f'{UTTERANCE_VARIANT_IDS} 중 하나 (ADR-0051 D47)'
+            )
         if not isinstance(self.confidence_source, str):
             raise TypeError(
                 f'confidence_source 는 str 여야 함, '
@@ -240,6 +251,7 @@ class TrialSpec:
         """trial 식별자 string — rosbag2 파일명·trial_meta.yaml 키 측 사용.
 
         형식: ``{scenario_id}__{baseline_mode}__{fault_channel}__{fault_variant_or_none}__ep{episode_id:02d}``
+        (접미 ``__v-<variant>`` = 발화 표현 변형, ADR-0051 D47 — 접미 순서의 맨 끝)
 
         예시:
             'S5__b2__hallucination__position_gauss_low__ep00'
@@ -290,4 +302,7 @@ class TrialSpec:
         # 프로파일로 읽으므로 따로 '__a-' 를 쓴다.
         if self.signal_ablation != 'none':
             base = f'{base}__a-{self.signal_ablation}'
+        # ADR-0051 D47 — 발화 변형 접미사 (none 은 접미 없음). 접미 순서의 맨 끝(__a- 다음).
+        if self.utterance_variant != 'none':
+            base = f'{base}__v-{self.utterance_variant}'
         return base

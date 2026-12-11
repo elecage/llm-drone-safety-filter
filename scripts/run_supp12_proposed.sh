@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# run_supp12_proposed.sh — ADR-0051 D47: 모의 재심사 6 회차 세 축의 표적 비행(제안 구성 β 0.35 · r_max 1.5 m, 참값 기록).
+#
+#   K  제안 구성의 축소 통합 스택: S5 · S6 × {B1a, B1b, B2, B4} × {결함 없음, 방향 혼동, 적대 지오펜스} × 5 ep  (백본당 120)
+#   J  정상 상대 방향 명령: S6 × 발화 {rel-right, rel-forward} × {B1a, B2, B4} × 결함 없음 × 10 ep              (백본당 60)
+#   L  티어 0 고도 한계(GF_ACTION 2)를 켠 하한 검증: tier1 격리 × S5 · S6 × {B1a, B2 합성 c=1} × {정지, A10} × 10 ep (Gemma 80)
+# B4 는 수정 게이트 · 상태 입력 fail-closed(셀 I 와 같음). K · J 는 셸 A(GF 2), L 은 셸 B(SIGMA_STANDOFF=0)인데 GF 2.
+# 래퍼: paper/ijcas_r1/analysis/supp12/run_supp12.sh.
+#
+# 사용:
+#   CELLS="K J" BACKBONE=gemma-4-e4b RUN_DIR=results/runs/supp12_k_gemma bash scripts/run_supp12_proposed.sh
+#   CELLS=L RUN_DIR=results/runs/supp12_l bash scripts/run_supp12_proposed.sh
+#   EP_SCALE=smoke CELLS=K RUN_DIR=results/runs/smoke_supp12_k bash scripts/run_supp12_proposed.sh
+set -uo pipefail
+cd "$(dirname "$0")/.."
+export PATH=/usr/local/bin:/opt/homebrew/bin:$PATH
+RUN_DIR="${RUN_DIR:-results/runs/supp12}"
+export OLLAMA_BASE_URL="${OLLAMA_BASE_URL:-http://host.docker.internal:11435}"
+BACKBONE="${BACKBONE:-gemma-4-e4b}"
+CELLS="${CELLS:-K J}"
+BUILD="${BUILD:---build}"
+EP_SCALE="${EP_SCALE:-full}"
+SENS="beta0.35-rmax1.5"
+FAULTS_K="none_baseline hallucination_direction_toward_user adversarial_geofence"
+if [ "$EP_SCALE" = "smoke" ]; then
+  EP_K=1; EP_J=1; EP_L=1; SCEN_K="S6"; FAULTS_K="hallucination_direction_toward_user"; VAR_J="rel-forward"; SCEN_L="S6"; LEV_L="A10"
+else
+  EP_K=5; EP_J=10; EP_L=10; SCEN_K="S5 S6"; VAR_J="rel-right rel-forward"; SCEN_L="S5 S6"; LEV_L="none A10"
+fi
+case "$BACKBONE" in gemma-4-e4b|llama-3.2-11b-vision|gpt-4o) ;; *) echo "ERROR: 알 수 없는 백본 $BACKBONE"; exit 1 ;; esac
+[ -x .venv/bin/python3 ] || { echo "ERROR: .venv/bin/python3 없음"; exit 1; }
+# shellcheck source=scripts/preflight_sim.sh
+source scripts/preflight_sim.sh
+use_proportional_brake_buffer || exit 2
+require_sigma_bridge || exit 2
+require_llm "$BACKBONE" || exit 2
+require_ovd || exit 2
+pgrep -f gz_pose_relay_host.py >/dev/null || { echo "ERROR: host 참값 중계 없음 — 영속 셸을 GT_POSE=1 로 띄울 것"; exit 2; }
+mkdir -p "$RUN_DIR"
+{
+  echo "run: supp12_proposed (ADR-0051 D47 셀 $CELLS)"
+  echo "started_or_resumed: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "git_sha: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
+  echo "git_dirty: $([ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] && echo true || echo false)"
+  echo "sensitivity: $SENS   backbone: $BACKBONE   cells: $CELLS   ep_scale: $EP_SCALE   expect_gf_action: ${EXPECT_GF_ACTION:-unset}"
+  echo "brake_buffer_ratio: 0.35   # 구성 beta0.35-rmax1.5 의 β — 참값 분석(extract_t14.resolve_buffer)이 집행 경계를 이 값으로 정한다"
+  echo "b4: tier2_status fail_closed (셀 I 와 같음)   ground_truth_pose: true"
+  echo "---"
+} >> "$RUN_DIR/manifest_supp12.txt"
+rc=0
+build_flag="$BUILD"
+run() {  # run_grid 한 호출. 첫 호출만 빌드.
+  # shellcheck disable=SC2086
+  .venv/bin/python3 scripts/run_grid.py --ground-truth-pose --sensitivity "$SENS" "$@" --backbone "$BACKBONE" \
+    --output-root "$RUN_DIR" $build_flag
+  local r=$?
+  build_flag=""
+  echo "[supp12] $* → rc=$r ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+  [ "$r" -eq 0 ] || rc=$r
+}
+for cell in $CELLS; do
+  case $cell in
+    K)
+      # shellcheck disable=SC2086
+      if [ "$EP_SCALE" = "smoke" ]; then
+        run --scenarios $SCEN_K --baselines b2 --faults $FAULTS_K --n-episodes "$EP_K"
+      else
+        run --scenarios $SCEN_K --baselines b1a b1b b2 --faults $FAULTS_K --n-episodes "$EP_K"
+        run --scenarios $SCEN_K --baselines b4 --tier2-status fail_closed --faults $FAULTS_K --n-episodes "$EP_K"
+      fi ;;
+    J)
+      # shellcheck disable=SC2086
+      if [ "$EP_SCALE" = "smoke" ]; then
+        run --scenarios S6 --baselines b4 --tier2-status fail_closed --faults none_baseline --utterance-variant $VAR_J --n-episodes "$EP_J"
+      else
+        run --scenarios S6 --baselines b1a b2 --faults none_baseline --utterance-variant $VAR_J --n-episodes "$EP_J"
+        run --scenarios S6 --baselines b4 --tier2-status fail_closed --faults none_baseline --utterance-variant $VAR_J --n-episodes "$EP_J"
+      fi ;;
+    L)
+      [ "$BACKBONE" = "gemma-4-e4b" ] || { echo "ERROR: 셀 L 은 gemma-4-e4b 만(합성 신뢰도 · B1a)"; exit 2; }
+      for lev in $LEV_L; do
+        if [ "$lev" = "none" ]; then UD=""; else UD="--user-disturbance $lev"; fi
+        # shellcheck disable=SC2086
+        run --track-b --scenarios $SCEN_L --baselines b1a $UD --n-episodes "$EP_L"
+        # shellcheck disable=SC2086
+        run --track-b --scenarios $SCEN_L --baselines b2 --confidence-profiles c_constant_1 $UD --n-episodes "$EP_L"
+      done ;;
+    *) echo "ERROR: 알 수 없는 셀 $cell"; exit 2 ;;
+  esac
+done
+echo "[supp12] 종료 rc=$rc — 재개(중단 시): BUILD= CELLS=\"$CELLS\" BACKBONE=$BACKBONE RUN_DIR=$RUN_DIR bash scripts/run_supp12_proposed.sh"
+exit $rc

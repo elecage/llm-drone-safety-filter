@@ -110,6 +110,37 @@ def scenario_utterance(scenario_id: str) -> str:
     return _SCENARIO_UTTERANCE[scenario_id]
 
 
+# 발화 표현 변형 축 (ADR-0051 D47 셀 J) — 시행의 사용자 발화를 시나리오 기본 발화 대신 이 문장으로 바꾼다.
+# 'none'(기본 = _SCENARIO_UTTERANCE)은 표에 없다. 거실 상대 방향 명령(셀 J)용 문장이라 지시 대상 객체가 없다.
+# 키 집합은 eval_runner.schemas.UTTERANCE_VARIANT_IDS 와 일치해야 한다(test_params 가 검증).
+UTTERANCE_VARIANT_TEXT: Dict[str, str] = {
+    'rel-right': '오른쪽으로 가줘',
+    'rel-forward': '앞으로 가줘',
+}
+
+
+def trial_utterance(scenario_id: str, variant: str = 'none') -> str:
+    """시행의 사용자 발화 = 시나리오 기본 발화(variant 'none') 또는 발화 변형 문장.
+
+    Args:
+        scenario_id: _SCENARIO_UTTERANCE 키 (S5·S6·S7).
+        variant: 'none'(기본, 기존 동작과 같음) 또는 UTTERANCE_VARIANT_TEXT 키.
+
+    Raises:
+        RuntimeError: scenario_id 가 _SCENARIO_UTTERANCE 에 없음 (scenario_utterance 와 같음).
+        ValueError: variant 가 'none' 도 UTTERANCE_VARIANT_TEXT 키도 아님.
+    """
+    if variant == 'none':
+        return scenario_utterance(scenario_id)
+    if variant not in UTTERANCE_VARIANT_TEXT:
+        raise ValueError(
+            f'utterance_variant={variant!r} 무효 — '
+            f"허용 = {['none'] + sorted(UTTERANCE_VARIANT_TEXT)!r}"
+        )
+    scenario_utterance(scenario_id)  # 시나리오 검증만 (변형은 시나리오와 무관한 문장)
+    return UTTERANCE_VARIANT_TEXT[variant]
+
+
 # scenario_id → 발화 지시 대상의 OVD 클래스 라벨 (scene.py ``ovd_class`` 정합).
 # _SCENARIO_UTTERANCE 의 한국어 지시 대상과 대응: "머그컵"→cup, "소파"→sofa, "의자"→chair.
 # post-hoc 작업 성공(SR) 평가기(ADR-0032 D2)가 기대 vantage 의 후보 클러스터를 이

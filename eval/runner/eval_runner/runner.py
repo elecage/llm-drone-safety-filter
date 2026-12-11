@@ -79,6 +79,7 @@ from eval_runner.schemas import (
     SENSITIVITY_IDS,
     TIER2_STATUS_IDS,
     USER_DISTURBANCE_LEVELS,
+    UTTERANCE_VARIANT_IDS,
     TrialSpec,
     VALID_SCENARIO_IDS,
 )
@@ -144,6 +145,8 @@ class RunConfig:
     confidence_profiles: Sequence[str] = ()
     # ADR-0051 D12 — 사용자 교란 수준 축('L1'·'L2'·'L3'). 빈 값(기본)이면 'none'(기존 격자).
     user_disturbances: Sequence[str] = ()
+    # ADR-0051 D47 — 발화 표현 변형 축(셀 J). 빈 값(기본)이면 'none'(시나리오 기본 발화, 기존 격자).
+    utterance_variants: Sequence[str] = ()
     # ADR-0051 D13 — 후보 분포 정형 프로파일 축. 빈 값(기본)이면 'none'(기존 격자).
     candidate_profiles: Sequence[str] = ()
     # ADR-0051 D14 — r(c) 사상 축(빈 값 = affine 만)과 run 단위 변화율 조건('shared'|'matched').
@@ -237,6 +240,9 @@ def select_trials(config: RunConfig) -> List[TrialSpec]:
             for trial in grid
             for level in config.user_disturbances
         ]
+    if config.utterance_variants:
+        # ADR-0051 D47 — 각 cell 을 발화 변형별로 확장(seed 불변, 접미 __v-<variant>, none 은 접미 없음).
+        grid = [replace(trial, utterance_variant=v) for trial in grid for v in config.utterance_variants]
     if config.sensitivities:
         # ADR-0051 D19 — 각 cell 을 민감도 구성별로 확장(seed 불변, 접미 __p-<config>, nominal 은 접미 없음).
         grid = [replace(trial, sensitivity=p) for trial in grid for p in config.sensitivities]
@@ -407,6 +413,7 @@ def plan_to_json_obj(plan: Sequence[TrialPlanItem]) -> dict:
             'episode': trial.episode_id,
             'confidence_source': trial.confidence_source,
             'user_disturbance': trial.user_disturbance,
+            'utterance_variant': trial.utterance_variant,
             'candidate_profile': trial.candidate_profile,
             'radius_map': trial.radius_map,
             'map_rate': trial.map_rate,
@@ -574,6 +581,7 @@ def _build_config(args: argparse.Namespace) -> RunConfig:
         # grid-json(패널 export)은 confidence 축 미포함 → live 유지.
         confidence_profiles=tuple(args.confidence_profiles or ()),
         user_disturbances=tuple(args.user_disturbances or ()),
+        utterance_variants=tuple(args.utterance_variants or ()),
         candidate_profiles=tuple(args.candidate_profiles or ()),
         radius_maps=tuple(args.radius_maps or ()),
         map_rate=args.map_rate,
@@ -619,6 +627,10 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
                     dest='user_disturbances', choices=list(USER_DISTURBANCE_LEVELS[1:]),
                     help='사용자 교란 수준 축 (ADR-0051 D12·D35) — 지정 시 격자를 수준별로 확장 '
                          '(각 cell → __u-<level>). 미지정=교란 없음(현행).')
+    ap.add_argument('--utterance-variant', nargs='+', default=None, dest='utterance_variants',
+                    choices=list(UTTERANCE_VARIANT_IDS),
+                    help='발화 표현 변형 축 (ADR-0051 D47, 셀 J) — 격자를 변형별로 확장(각 cell → __v-<variant>). '
+                         "'none' = 시나리오 기본 발화. 미지정=기본 발화(현행). 예: --utterance-variant rel-right rel-forward.")
     ap.add_argument('--ground-truth-pose', action='store_true', dest='ground_truth_pose',
                     help='드론 참 위치(Gazebo 자세 중계) 기록 (ADR-0051 D35) — 모든 cell 에 적용, '
                          'trial_id 불변. 기본 끔.')

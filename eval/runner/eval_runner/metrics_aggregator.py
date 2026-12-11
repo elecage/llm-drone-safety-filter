@@ -343,16 +343,30 @@ def _resolve_trial_params(
     return baseline_mode, user_position, params['r_min'], params['r_max']
 
 
-def _strip_ablation(trial_id: str) -> str:
-    """접미 순서의 마지막인 ``__a-<ablation>``(ADR-0051 D42 신뢰도 추정기 ablation)을 뗀다."""
-    idx = trial_id.rfind('__a-')
+def _strip_utterance(trial_id: str) -> str:
+    """접미 순서의 맨 끝인 ``__v-<variant>``(ADR-0051 D47 발화 표현 변형)를 뗀다. 없으면 그대로."""
+    idx = trial_id.rfind('__v-')
     return trial_id if idx == -1 else trial_id[:idx]
+
+
+def _strip_ablation(trial_id: str) -> str:
+    """접미 ``__a-<ablation>``(ADR-0051 D42 신뢰도 추정기 ablation)을 뗀다. 그 뒤의 ``__v-`` 는 먼저 뗀다."""
+    tid = _strip_utterance(trial_id)
+    idx = tid.rfind('__a-')
+    return tid if idx == -1 else tid[:idx]
 
 
 def signal_ablation_of(trial_id: str) -> str:
     """trial_id → 신뢰도 추정기 ablation (접미 ``__a-<ablation>``, 없으면 'none' — ADR-0051 D42)."""
-    idx = trial_id.rfind('__a-')
-    return 'none' if idx == -1 else trial_id[idx + len('__a-'):]
+    tid = _strip_utterance(trial_id)
+    idx = tid.rfind('__a-')
+    return 'none' if idx == -1 else tid[idx + len('__a-'):]
+
+
+def utterance_variant_of(trial_id: str) -> str:
+    """trial_id → 발화 표현 변형 (접미 ``__v-<variant>``, 없으면 'none' — ADR-0051 D47)."""
+    idx = trial_id.rfind('__v-')
+    return 'none' if idx == -1 else trial_id[idx + len('__v-'):]
 
 
 def sensitivity_of(trial_id: str) -> str:
