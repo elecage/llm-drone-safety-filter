@@ -1,0 +1,19 @@
+name: c_step_up
+description: |
+  신뢰도 계단 상승 — 반경이 변화율 한계로 r_min 까지 줄어드는 경우의 참값 하한 검증 (ADR-0051 D76 셀 Q).
+  시작 5 s 는 c = 0(r = r_max), 이후 원시 c 를 1 로 올린다. 추정기 변화율 제한기를 지나면 c̃ 가
+  dot_c_max 로 올라 반경이 r_max 에서 r_min 으로 줄어든다(측정 버퍼 구성 beta0.35-rmax1.5 에서
+  dot_c_max ≈ 0.617/s, 0→1 약 1.6 s). 사용자 직격 적대 setpoint(track_b worst_user_direct)와 함께 쓰면
+  기체가 줄어드는 집행 경계를 따라 r_min 근처 띠로 들어가므로, 반경 변화율 보정(보조정리 1)이 작동하는
+  구간이 생긴다. c_step_down 의 거울상이다.
+publish_rate_hz: 10
+finish_hover_s: 5.0
+segments:
+  - duration_s: 5.0
+    type: constant
+    value: 0.0
+    note: 시작 — c = 0 (r = r_max)
+  - duration_s: 25.0
+    type: step
+    value: 1.0
+    note: 즉시 1 로 — 변화율 제한기를 지나 반경이 한계 속도로 r_min 까지 줄어듦

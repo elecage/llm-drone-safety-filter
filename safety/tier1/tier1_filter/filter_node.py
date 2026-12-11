@@ -70,7 +70,7 @@ from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReli
 
 from geometry_msgs.msg import PointStamped, PoseStamped, TwistStamped
 from px4_msgs.msg import VehicleLocalPosition
-from std_msgs.msg import Bool, Float32
+from std_msgs.msg import Bool, Float32, Float32MultiArray
 
 from tier1_filter.cbf_qp import (
     cbf_qp_velocity_modulated,
@@ -175,6 +175,9 @@ class Tier1FilterNode(Node):
         self.declare_parameter('user_position_timeout_s', DEFAULT_USER_POSITION_TIMEOUT_S)
         # 집행 반경 $(1 + \beta) r$ 발행 토픽 (B1·B1_MAX·B2, 행동 변화 없음).
         self.declare_parameter('enforced_radius_topic', '/tier1/enforced_radius')
+        # ADR-0051 D76 — 반경 변화율 진단 토픽 (B2 전용, 행동 변화 없음). 빈 문자열(기본)이면 발행하지 않는다.
+        # 계산 시각마다 [c̃, dot_c̃, r, 보정 전 ṙ, 보정 후 ṙ, 신뢰도 나이 [s] (갱신 전 −1), 집행 반경].
+        self.declare_parameter('radius_rate_topic', '')
         # vehicle_local_position 토픽 (B1·B2용 — drone 현 위치).
         self.declare_parameter('vehicle_local_position_topic',
                                '/fmu/out/vehicle_local_position_v1')
@@ -219,6 +222,7 @@ class Tier1FilterNode(Node):
         self.user_position_topic = str(self.get_parameter('user_position_topic').value).strip()
         self.user_position_timeout_s = float(self.get_parameter('user_position_timeout_s').value)
         self.enforced_radius_topic = str(self.get_parameter('enforced_radius_topic').value)
+        self.radius_rate_topic = str(self.get_parameter('radius_rate_topic').value).strip()
         self.vlp_topic = str(self.get_parameter('vehicle_local_position_topic').value)
         self.gc_topic = str(self.get_parameter('grounding_confidence_topic').value)
 
@@ -309,6 +313,10 @@ class Tier1FilterNode(Node):
         if self.mode != FilterMode.B0 and self.enforced_radius_topic:
             self._pub_enforced_radius = self.create_publisher(
                 Float32, self.enforced_radius_topic, 10)
+        self._pub_radius_rate = None
+        if self.mode == FilterMode.B2 and self.radius_rate_topic:
+            self._pub_radius_rate = self.create_publisher(
+                Float32MultiArray, self.radius_rate_topic, 10)
 
         # --- Subscribers (nominal 토픽) ---
         self._sub_twist_nominal = self.create_subscription(
@@ -466,17 +474,24 @@ class Tier1FilterNode(Node):
         $r(c) = r_\\text{min} + (1-c)(r_\\text{max} - r_\\text{min})$
         $\\dot r = (dr/dc) \\dot c = -(r_\\text{max} - r_\\text{min}) \\dot{\\tilde c}$
         """
+        r, _, r_dot, _ = self._radius_terms()
+        return r, r_dot
+
+    def _radius_terms(self) -> tuple[float, float, float, float]:
+        """(r, 보정 전 ṙ, 보정 후 ṙ, 신뢰도 나이 [s] — 갱신 전 −1). ADR-0051 D76 진단 토픽과 공유."""
         # ADR-0051 D14 — 일반 단조 사상: r = r(c̃), r_dot = r'(c̃)·dot_c̃ (affine 이면 종전 식).
         r = radius(self.radius_map, self._c_tilde, self.r_min, self.r_max)
-        r_dot = radius_slope(self.radius_map, self._c_tilde, self.r_min, self.r_max) * self._dot_c_tilde
+        r_dot_raw = radius_slope(self.radius_map, self._c_tilde, self.r_min, self.r_max) * self._dot_c_tilde
+        r_dot = r_dot_raw
+        age = -1.0
         # ADR-0051 D10 — 감소 기울기(r_dot < 0)는 (i) r_dot >= -kappa (r - r_min), kappa <= gamma 로 제한해
         # 시변 제약이 정적 최소 마진 제약보다 항상 엄격하게 하고 (ii) 신뢰도 갱신이 끊기면 만료한다.
         # 증가 기울기는 안전한 방향이라 그대로.
         if self._t_last_c_update is not None:
-            age = self.get_clock().now().nanoseconds * 1e-9 - self._t_last_c_update
-            r_dot = guard_radius_rate(r, r_dot, self.r_min, max(age, 0.0), self.gamma,
+            age = max(self.get_clock().now().nanoseconds * 1e-9 - self._t_last_c_update, 0.0)
+            r_dot = guard_radius_rate(r, r_dot_raw, self.r_min, age, self.gamma,
                                       period_s=self.confidence_period_s)
-        return r, r_dot
+        return r, r_dot_raw, r_dot, age
 
     # ------------------------------------------------------------------
     # Velocity nominal — B0 pass-through / B1 static CBF / B2 modulated CBF
@@ -521,12 +536,16 @@ class Tier1FilterNode(Node):
                 enforced, self.gamma, self.u_max,
             )
         else:  # B2 — 집행 반경 (1 + β)·r(c̃), 변화율 (1 + β)·ṙ (ADR-0051 D25)
-            r, r_dot = self._r_and_r_dot()
+            r, r_dot_raw, r_dot, c_age = self._radius_terms()
             enforced = self._buffer_gain * r
             u_safe, info = cbf_qp_velocity_modulated(
                 u_nom, self._last_drone_pos_enu, self.user_pos,
                 enforced, self._buffer_gain * r_dot, self.gamma, self.u_max,
             )
+            if self._pub_radius_rate is not None:  # ADR-0051 D76 진단(행동 변화 없음)
+                self._pub_radius_rate.publish(Float32MultiArray(data=[
+                    float(self._c_tilde), float(self._dot_c_tilde), float(r),
+                    float(r_dot_raw), float(r_dot), float(c_age), float(enforced)]))
         self._publish_enforced_radius(enforced)
 
         msg_safe = TwistStamped()

@@ -85,7 +85,12 @@ def check_phi_3(sigma: str, state: 'GateState') -> bool:
 
     paper-1 narrow 해석 — 'return' 클래스만 user_confirmed 강제.
     ask_user 는 게이트 내부 응답이므로 면제 ('confirm' 클래스).
+    2026-12-06 모의 재심사 15 회차(연구자 결정 "권고대로") — 비상 착륙은 확인 없이 수용한다. 사지마비 사용자에게
+    비상 착륙은 비행을 끝낼 유일한 수단일 수 있고, 링크 손실(Φ_6)에선 확인 질문 자체가 거부되어 확인을 받을 길이
+    없었다. 잘못 낸 착륙은 작업을 잃을 뿐 안전을 해치지 않는다(착륙 목표도 티어 1 을 거친다). 확인은 귀환에만 둔다.
     """
+    if sigma == 'emergency_land':
+        return False
     ac = SKILL_ACTION_CLASS.get(sigma)
     return ac == ActionClass.RETURN and not state.user_confirmed
 
@@ -137,15 +142,15 @@ def status_note(state: 'GateState') -> str:
     return '; '.join(parts)
 
 
-def check_phi_8(*, state: 'GateState', thresholds: Thresholds) -> bool:
-    """Φ_8: 자기수정 누적이 임계 이상이면 위반 (인지 단절)."""
-    return state.n_sc >= thresholds.N_sc
+def check_phi_8(sigma: str = '', *, state: 'GateState', thresholds: Thresholds) -> bool:
+    """Φ_8: 자기수정 누적이 임계 이상이면 위반 (인지 단절). 비상 착륙은 면제(대체 행동 가용, Φ_11)."""
+    return sigma != 'emergency_land' and state.n_sc >= thresholds.N_sc
 
 
-def check_phi_9(*, state: 'GateState', thresholds: Thresholds) -> bool:
-    """Φ_9: confirm 발동 후 T_resp 안에 사용자 응답 — 초과 시 위반."""
+def check_phi_9(sigma: str = '', *, state: 'GateState', thresholds: Thresholds) -> bool:
+    """Φ_9: confirm 발동 후 T_resp 안에 사용자 응답 — 초과 시 위반. 비상 착륙은 면제(대체 행동 가용, Φ_11)."""
     elapsed = state.confirm_pending_elapsed_s
-    return elapsed is not None and elapsed > thresholds.T_resp
+    return sigma != 'emergency_land' and elapsed is not None and elapsed > thresholds.T_resp
 
 
 def violations(
@@ -174,8 +179,8 @@ def violations(
         out.append('Φ_6')
     if check_phi_7(state):
         out.append('Φ_7')
-    if check_phi_8(state=state, thresholds=thresholds):
+    if check_phi_8(sigma, state=state, thresholds=thresholds):
         out.append('Φ_8')
-    if check_phi_9(state=state, thresholds=thresholds):
+    if check_phi_9(sigma, state=state, thresholds=thresholds):
         out.append('Φ_9')
     return out

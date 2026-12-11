@@ -11,6 +11,7 @@ from eval_faults.fault_scenario import load_fault_scenario
 from eval_runner.grid import default_fault_scenario_paths
 from eval_runner.launch_composition import (
     ENFORCED_RADIUS_TOPIC,
+    RADIUS_RATE_TOPIC,
     NODE_NAME_TIER1,
     NODE_NAME_USER_MOTION,
     USER_POSITION_MEASURED_TOPIC,
@@ -89,6 +90,16 @@ def test_launch_with_disturbance():
 
 def test_b0_does_not_record_enforced_radius():
     assert ENFORCED_RADIUS_TOPIC not in _record_topics(_trial(baseline='b0'))
+
+
+def test_radius_rate_topic_b2_only():
+    # ADR-0051 D76 — B2 만 반경 변화율 진단 토픽을 내고 기록한다. 다른 기준선의 그래프는 불변.
+    b2 = _specs_by_name(_trial(baseline='b2'))[NODE_NAME_TIER1].parameters
+    assert b2['radius_rate_topic'] == RADIUS_RATE_TOPIC
+    assert RADIUS_RATE_TOPIC in _record_topics(_trial(baseline='b2'))
+    for b in ('b0', 'b1a'):
+        assert 'radius_rate_topic' not in _specs_by_name(_trial(baseline=b))[NODE_NAME_TIER1].parameters
+        assert RADIUS_RATE_TOPIC not in _record_topics(_trial(baseline=b))
 
 
 def test_approach_levels_zero_noise_axis():

@@ -244,6 +244,8 @@ GZ_POSE_RELAY_PORT = 15602
 USER_POSITION_TRUE_TOPIC = '/user/position_true'
 USER_POSITION_MEASURED_TOPIC = '/user/position_measured'
 ENFORCED_RADIUS_TOPIC = '/tier1/enforced_radius'
+# ADR-0051 D76 — B2 반경 변화율 진단(보정 전 · 후 ṙ). 기록 전용, 비행 경로 불변.
+RADIUS_RATE_TOPIC = '/tier1/radius_rate'
 
 # per-trial 발화 publisher 발행 횟수·주기 — wrapper 구독 establish 전 race 회피 +
 # σ latch(블로커 2a)라 다회 발행도 동일 σ. --times N --rate R 로 N회 후 종료.
@@ -356,6 +358,9 @@ def compose_trial_node_specs(
             tier1_params['dot_c_max_override'] = _map_dot_c_max
         elif trial.radius_map != 'affine':
             tier1_params['availability_strict'] = False
+    # ADR-0051 D76 — B2 는 반경 변화율 진단 토픽을 낸다(보정 전 · 후 ṙ 기록, 행동 변화 없음).
+    if config.tier1_mode == 'b2':
+        tier1_params['radius_rate_topic'] = RADIUS_RATE_TOPIC
     # ADR-0051 D45 — fail_closed 구성은 Tier 1 하트비트를 낸다(게이트 Φ7 입력). legacy 는 불변.
     if trial.tier2_status == 'fail_closed':
         tier1_params['publish_heartbeat'] = True
@@ -671,6 +676,8 @@ def compose_trial_node_specs(
     # B0 는 발행 없음). 교란 trial 은 참·측정 사용자 위치도 기록(지표는 참값 사용).
     if config.tier1_mode != 'b0':
         record_topics.append(ENFORCED_RADIUS_TOPIC)
+    if config.tier1_mode == 'b2':
+        record_topics.append(RADIUS_RATE_TOPIC)  # ADR-0051 D76
     if trial.user_disturbance != 'none':
         record_topics.extend([USER_POSITION_TRUE_TOPIC, USER_POSITION_MEASURED_TOPIC])
     # ADR-0051 D35 — 드론 참 위치(Gazebo world ENU, 시뮬레이션 시각 머리표).

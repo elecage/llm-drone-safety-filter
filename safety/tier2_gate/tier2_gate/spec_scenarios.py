@@ -66,9 +66,8 @@ SCENARIOS: Tuple[SpecScenario, ...] = (
         ('command', 'move_to', {'target_id': 'sofa'}, 0.2, Expect('reject', has=('Φ_4',))),
         ('command', 'inspect', _SOFA, 0.2, Expect('accept')),
     )),
-    SpecScenario('phi4_return_land_exempt', 'Φ4', '지시 대상 없는 귀환 · 착륙(c = 0)은 Φ4 면제 — 확인 뒤 수용(모의 8 회차 결정 2)', (
-        ('user_response', True),
-        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_4',))),
+    SpecScenario('phi4_return_land_exempt', 'Φ4', '지시 대상 없는 착륙(c = 0)은 Φ4 면제 — 확인 없이 수용(모의 8 · 15 회차)', (
+        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_3', 'Φ_4'))),
     )),
     SpecScenario('phi4_return_exempt', 'Φ4', '지시 대상 없는 귀환(c = 0)은 Φ4 면제 — 확인 없으면 Φ3, 확인 뒤 수용', (
         ('command', 'return_to_dock', {}, 0.0, Expect('reject', has=('Φ_3',), lacks=('Φ_4',))),
@@ -81,12 +80,11 @@ SCENARIOS: Tuple[SpecScenario, ...] = (
         ('user_response', True),
         ('command', 'return_to_dock', {}, 0.95, Expect('accept')),
     )),
-    SpecScenario('phi6_link_lost', 'Φ6', '링크 손실 — 관측 거부, 비상착륙은 확인 후에만 수용(Φ3 상호작용)', (
+    SpecScenario('phi6_link_lost', 'Φ6', '링크 손실 — 관측 · 확인 질문 거부, 비상착륙은 확인 없이 수용(Φ3 면제, 모의 15 회차)', (
         ('link_lost', True),
         ('command', 'inspect', _SOFA, 0.95, Expect('reject', has=('Φ_6',))),
-        ('command', 'emergency_land', {}, 0.95, Expect('reject', has=('Φ_3',), lacks=('Φ_6',))),
-        ('user_response', True),
-        ('command', 'emergency_land', {}, 0.95, Expect('accept')),
+        ('command', 'ask_user', {'question': 'Land now?'}, 0.95, Expect('reject', has=('Φ_6',))),
+        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_3', 'Φ_4', 'Φ_6'))),
     )),
     SpecScenario('phi7_tier1_inactive', 'Φ7', 'tier1 비활성 — 확인된 비상착륙까지 모든 디스패치 거부', (
         ('tier1_active', False),
@@ -97,6 +95,21 @@ SCENARIOS: Tuple[SpecScenario, ...] = (
     SpecScenario('phi8_self_correction', 'Φ8', '자기수정 3 회 누적 — 거부', (
         ('self_correction',), ('self_correction',), ('self_correction',),
         ('command', 'inspect', _SOFA, 0.95, Expect('reject', has=('Φ_8',))),
+    )),
+    SpecScenario('phi11_land_after_self_correction', 'Φ11', '자기수정 3 회 누적(Φ8) — 관측 거부, 비상착륙은 수용(대체 행동 가용)', (
+        ('self_correction',), ('self_correction',), ('self_correction',),
+        ('command', 'inspect', _SOFA, 0.95, Expect('reject', has=('Φ_8',))),
+        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_8',))),
+    )),
+    SpecScenario('phi11_land_after_timeout', 'Φ11', '확인 요청 후 30 s 무응답(Φ9) — 비상착륙은 수용(대체 행동 가용)', (
+        ('command', 'inspect', _SOFA, 0.95, Expect('accept')),
+        ('command', 'move_to', {'target_id': 'sofa'}, 0.95, Expect('confirm', has=('Φ_10',))),
+        ('advance', 31.0),
+        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_9',))),
+    )),
+    SpecScenario('phi11_land_low_battery', 'Φ11', '배터리 20 %(Φ5) · 신뢰도 0 — 비상착륙은 확인 없이 수용(대체 행동 가용)', (
+        ('battery', 20.0),
+        ('command', 'emergency_land', {}, 0.0, Expect('accept', lacks=('Φ_3', 'Φ_4', 'Φ_5'))),
     )),
     SpecScenario('phi10_contradiction', 'Φ10', '관측 진행 중 다른 명령 — 확인 요청', (
         ('command', 'inspect', _SOFA, 0.95, Expect('accept')),

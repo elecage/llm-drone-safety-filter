@@ -78,9 +78,9 @@ def test_phi_3_monitoring_always_ok(state):
 
 
 def test_phi_3_return_without_confirm_violated(state):
-    """return_to_dock, emergency_land — user_confirmed 강제."""
+    """return_to_dock — user_confirmed 강제. emergency_land 는 면제(모의 15 회차, 대체 행동 가용 Φ_11)."""
     assert check_phi_3('return_to_dock', state)
-    assert check_phi_3('emergency_land', state)
+    assert not check_phi_3('emergency_land', state)
 
 
 def test_phi_3_return_with_confirm_ok():

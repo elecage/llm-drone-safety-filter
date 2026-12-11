@@ -57,17 +57,20 @@ def test_value_at_profiles():
     assert final_value(step) == 0.0
     osc = _sc('c_oscillate')
     assert value_at(osc, 1.0) == 0.0 and value_at(osc, 6.0) == 1.0 and value_at(osc, 8.0) == 0.0
+    up = _sc('c_step_up')  # ADR-0051 D76 셀 Q
+    assert value_at(up, 2.0) == 0.0 and value_at(up, 6.0) == 1.0
+    assert final_value(up) == 1.0
 
 
 def test_conformance_accepts_correct_playback():
-    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_oscillate', 'c_ramp_down'):
+    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_step_up', 'c_oscillate', 'c_ramp_down'):
         sc = _sc(name)
         assert raw_conformance(sc, _play(sc)) == [], name
 
 
 def test_conformance_rejects_collapsed_playback():
     """종전 결함 — 시나리오를 건너뛰고 최종값 한 번만 발행."""
-    for name in ('c_constant_mid', 'c_stall', 'c_step_down', 'c_oscillate'):
+    for name in ('c_constant_mid', 'c_stall', 'c_step_down', 'c_step_up', 'c_oscillate'):
         sc = _sc(name)
         r = raw_conformance(sc, [(100.0, final_value(sc))])
         assert any('재생이' in x for x in r), (name, r)
@@ -102,7 +105,7 @@ def _follow(sc, rate_max=0.5556, c0=1.0, t0=100.0, until=None, dt=0.1):
 
 
 def test_tracking_accepts_rate_limited_follow():
-    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_oscillate', 'c_ramp_down'):
+    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_step_up', 'c_oscillate', 'c_ramp_down'):
         sc = _sc(name)
         t0, r = best_anchor(sc, _play(sc))
         assert r == [] and abs(t0 - 100.0) < 1e-6, name
@@ -176,7 +179,7 @@ def test_tracking_merges_short_segments_of_recorded_profiles():
 def test_tracking_spans_keep_long_segments_unchanged():
     """MIN_SPAN_S 이상인 구간만 있는 프로파일은 묶지 않는다 — 기존 판정과 같다."""
     from intent_confidence.c_profile import _tracking_spans
-    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_oscillate', 'c_ramp_down'):
+    for name in ('c_constant_1', 'c_constant_mid', 'c_stall', 'c_step_down', 'c_step_up', 'c_oscillate', 'c_ramp_down'):
         sc = _sc(name)
         spans = _tracking_spans(sc)
         assert len(spans) == len(sc.segments) and all(s[4] == () for s in spans), name
